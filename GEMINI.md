@@ -1,0 +1,128 @@
+# GEMINI.md — Regras do Lumini Hub (Antigravity)
+
+> **Manutenção deste arquivo (regra obrigatória):** sempre que houver mudança em arquitetura, convenções, comandos, regras de negócio globais, schema/versionamento ou fluxo de trabalho, atualize este `GEMINI.md` na mesma passada (mantendo-o alinhado com o `CLAUDE.md`). Mantenha-o **estritamente abaixo de 24.000 bytes** (limite por arquivo de regra do Antigravity). Detalhes históricos extensos continuam no `CLAUDE.md`.
+
+## Visão geral
+
+O **Lumini Hub** é um sistema ERP **novo, feito do zero** (não é migração nem reescrita). Backend em microsserviços Go (`Backend/`) e frontend em Vite + React 18 + TypeScript + Ant Design v5 (`Frontend/`). O acesso a qualquer banco legado de cliente é feito por uma aplicação separada, fora deste sistema.
+
+Comunicação e documentação sempre em **português**.
+
+---
+
+## Comandos
+
+### Backend (`Backend/`)
+```powershell
+.\run_services.bat   # sobe api.gateway (4000), api.auth (4001), api.core (4002), api.integrations (4007)
+go build ./...       # compila todos os módulos do Go Workspace
+go test ./...        # roda testes (testes Postgres pulam se TEST_DATABASE_URL não estiver definida)
+```
+- Cada serviço sobe com `go run main.go`, que compila **apenas o `main.go`**: tudo o que ele usa deve estar nele ou em pacote importado, **nunca** em outro arquivo solto do `package main` (protegido em `api.auth` por `TestMainCompilaSozinho`).
+- **Swagger** (rodar em `Backend/microservices/api.gateway/` após criar/alterar handlers):
+```powershell
+swag init -g main.go -d ./,../../common,../api.auth,../api.core --parseDependency
+```
+
+### Frontend (`Frontend/`)
+```powershell
+pnpm install
+pnpm dev      # http://localhost:3000 (porta fixa no vite.config.ts para bater com o CORS do gateway)
+pnpm build    # tsc -b && vite build
+pnpm lint     # eslint .
+```
+- Exige `Frontend/.env.local` com `VITE_API_URL=http://localhost:4000/api` (gateway). Não há test runner configurado no frontend.
+- **Login local:** usuário `admin` e senha definida em `BOOTSTRAP_ADMIN_PASSWORD` (8–72 chars) no primeiro boot de banco vazio; remova a variável depois.
+
+---
+
+## Arquitetura do backend (`Backend/go.work`)
+
+- **`common/`**: `config`, `database` (GORM/Postgres), `dbversion` (versão e migrações SQL), `middlewares` (JWT, RBAC, `LoggerMiddleware`, `ServiceAuthMiddleware`, `RateLimitByIP`), `mail` (SMTP + templates `go:embed`), `internalmail`, `repository` (`Repository[T]`/`GormRepository[T]`), `utils` (JWT, bcrypt, `response.go`, paginação, RBAC, `service_token`), `testutil`.
+- **`microservices/api.gateway` (4000)**: única porta de entrada, proxy reverso via `router.NoRoute` e **único** lugar com CORS configurado.
+- **`microservices/api.auth` (4001)**: login/refresh (cookies HTTP-only), usuários, perfis (`Role`), permissões, menu dinâmico, favoritos, recuperação de senha/convites e leitura da auditoria.
+- **`microservices/api.core` (4002)**: empresas (multiempresa matriz/filial, config fiscal, certificado A1, logo), e-mail SMTP (sistema e por empresa), clientes, fornecedores, endereços, contatos, documentos.
+- **`microservices/api.integrations` (4007)**: integrações externas (Loja Integrada). **PAUSADO desde 2026-10-01** — Fase 1 está no código (camada SQL Server legado já removida em `INT-002`); Fase 2 congelada.
+
+Serviços compartilham o mesmo Postgres físico por enquanto, mas **nunca fazem join entre tabelas de outros serviços** (dados cruzam como ID simples + struct local simplificada, ex.: `ApiUser`).
+
+---
+
+## Padrões obrigatórios do backend
+
+1. **Respostas padronizadas:** todo handler usa `utils.SuccessResponse` / `utils.ErrorResponse` / `utils.ValidationErrorResponse`. **Nunca** monte `gin.H` à mão.
+   - Em **500**, `ErrorResponse` grava o erro no log e nunca devolve o texto cru ao cliente.
+   - Em qualquer status, texto de erro de banco (`SQLSTATE`, falha de conexão) é trocado por `"Não foi possível concluir a operação."` e o original vai só ao log. Valide tamanho, duplicidade e formato **antes** do banco.
+   - Em validação, passe o **próprio `err`** (não `err.Error()`) para `utils.ValidationErrorResponse(c, "Dados inválidos", err)`.
+2. **Repository & Unit of Work:** repositories estendem `commonrepo.Repository[T]` (sobrescrever `FindByID` para `Preload`). Services **nunca** tocam em repository ou `*gorm.DB` diretamente para escrita: toda escrita passa por `s.uow.Execute(func(uow repository.UnitOfWork) error { ... })`. Exceção pontual de leitura só com comentário justificando (ex.: `CompanyService.GetCompanies`).
+3. **Buscas (`POST .../filter`):** consultas complexas ou paginadas são `POST` terminando em `/filter` (DTO com `page_no`, `page_size`, `order_by_column`, `is_asc`) e passam por `utils.Paginate`.
+4. **Defesa contra SQL Injection:** todo valor vai como parâmetro (`?`). Nunca concatene ou use `fmt.Sprintf` com dado do usuário em `Where`/`Raw`/`Exec`/`Order`/`Joins`. Ordenação passa **somente** por `utils.Paginate` (aceita apenas colunas reais não marcadas com `json:"-"`, cai em `id desc` caso contrário).
+5. **Tamanho dos campos:** todo campo de texto `gorm:"size:N"` exige `max=N` no `binding` (criar/editar) e mesmo `max` no schema Zod. Inclua toda entidade nova no `request_size_test.go` do serviço (`testutil.AssertRequestMaxMatchesColumnSize`). Senhas sempre têm `max=72` (limite bcrypt).
+6. **CORS e rotas:** CORS **somente** em `api.gateway/main.go`. Prefixo de rota novo precisa ser registrado no microsserviço **e** no `router.NoRoute` do gateway (sem colidir com `/swagger/*any`).
+7. **RBAC híbrido em 2 níveis (`common/utils/rbac.go`):**
+   - `Role` é preset; `RequirePermission` confere `user_permissions` direto do usuário.
+   - `DEVELOP`: bypass total e vê menu inteiro.
+   - `ADMIN`: bypass em tudo, **exceto** escrita no catálogo de permissões (`admin.create_permissions` e `permissions.*` exceto `permissions.view`). Perfis (`roles.*`) pertencem ao `ADMIN`.
+   - `DEVELOP` e seus usuários são **invisíveis** para não-DEVELOP (filtro SQL nas listagens + `404` direto, nunca `403`). Use `requesterRole string` (via `utils.RoleFromGinContext(c)`), nunca `isAdmin bool`.
+   - Mantenha backend (`RequirePermission`, `FilterMenuTreeForUser`) e frontend (`hasPermission`) em sincronia.
+8. **Sessão e login:** `AuthMiddleware` valida o JWT e **confere no banco a cada requisição** se o usuário existe e está ativo (`users.is_active`, sem `deleted_at`). `/auth/login` responde sempre `"usuário ou senha inválidos"` (inexistente/senha errada; `"inativo"` só para quem acertou a senha) e tem limite de 20 tentativas/15 min por IP.
+9. **Auditoria (`system_logs`):** `middlewares.LoggerMiddleware(db, router)` registra escritas com status `< 400` (ignora GET, `POST .../filter`, `/api/auth/*`, webhooks). Campos com `password`, `token`, `secret`, `hash`, `api_key` ou `certificate_file` saem como `***`. `GET /:id` deve devolver o mesmo DTO que `PUT`. Entradas de usuários `DEVELOP` só aparecem para `DEVELOP`.
+10. **Criação de nova entidade:** siga os 12 passos da skill `lumini_hub_entity_creation` (`models` → `dto` → `repository` → `validator` → `service` → `handlers` → `routes` → wiring no `main.go` → `AutoMigrate` → `seed` → `PermissionCatalog` → Swagger + testes). **Antes de modelar:** defina escopo multiempresa (Passo 0: restrita à empresa, global M:N `<entity>_companies` ou global sem escopo) e se é configuração 1:1 (Passo 0.5: **sem `Delete`** e sem permissão `.delete`). Arquivos sempre em `snake_case`.
+
+---
+
+## Banco, seed, migrações e testes
+
+- **`DB_AUTO_MIGRATE`** (`common/config`, padrão `true`; valor inválido falha no `Load()`):
+  - `true`: cada serviço roda `AutoMigrate` das próprias tabelas; `api.auth` executa `AutoMigrate` → `seed.SyncCatalog` → `seed.BootstrapAdmin` → `seeder.SeedMenuItems` → migrações SQL → `dbversion.Record`.
+  - `false`: nenhum serviço migra/semeia; todos chamam `dbversion.Check` e **recusam subir** se o banco estiver atrás de `dbversion.Required` ou houver migração SQL pendente.
+- **Versão do banco (`Backend/common/dbversion/dbversion.go`):** `AppVersion` (`ano.versao_do_banco.sequencia_versao.sequencia_patch`) é editada em todo release; `Required` sobe `+1` apenas quando o release muda o banco. Leia sempre `dbversion.go`, `PROXIMA_VERSAO.md` e `releases/` para saber a versão atual (nunca fixe a versão nestas regras).
+- **Migrações SQL versionadas:** o que o `AutoMigrate` não faz (remover índice/constraint, ajustar dados) vai em `Backend/common/dbversion/migrations/NNNN_descricao.sql` (`go:embed`), idempotente, sem `BEGIN`/`COMMIT`, tolerando tabela inexistente (`to_regclass(...)` em bloco `DO`). Nunca edite migração já aplicada: crie outra.
+- **Catálogo de permissões:** `Backend/microservices/api.auth/seed/permission_catalog.go` é a fonte única. Toda permissão usada em `RequirePermission("...")` deve estar nele. O seed cria apenas o role `ADMIN` (nunca `DEVELOP`).
+- **Sem seed de geografia:** países, estados e cidades serão criados sob demanda via CEP.
+- **Testes Postgres:** usam `testutil.OpenTestDB` com `TEST_DATABASE_URL` apontando para banco cujo nome termine em `_test` (cada teste roda em schema descartável `t_<hex>`). Nunca aponte para o banco de dev.
+
+---
+
+## E-mail e parâmetros gerais
+
+- **SMTP (`api.core`):** `system_settings` (linha única `id = 1`, padrão global) e `company_email_configs` (1:1 opcional). Resolução: empresa → cadeia de `ParentID` até Matriz → sistema. Senha criptografada (nunca sai na API, `has_password`). Templates em `common/mail/templates` (`go:embed`).
+- **Envio entre serviços:** quem não é `api.core` chama `/api/internal/mail/...` (fora do gateway, `middlewares.ServiceAuthMiddleware` com token de serviço de 30s) via `common/internalmail` e `CORE_SERVICE_URL`.
+- **Recuperação de senha & convites:** `password_reset_tokens` (só hash SHA-256, uso único, `purpose`: `reset` 30min ou `invite` 7d; link usa `system_settings.app_base_url`). Cadastro de usuário sempre envia e-mail (`user_invite` ou `user_welcome`); `must_change_password` redireciona para `/change-password`.
+- **Parâmetros gerais (`CFG-048`):** não existe tabela genérica chave/valor. Parâmetro global vai como **coluna tipada** em `system_settings`; parâmetro por empresa vai para coluna em `companies` ou tabela 1:1 por assunto. **Pergunte ao usuário antes de criar nova tabela 1:1.**
+
+---
+
+## Arquitetura e padrões obrigatórios do frontend
+
+- **Stack:** Vite + React 18 + TypeScript + React Router v6 + Ant Design v5 (`antd` única lib de UI; sem Tailwind/rizzui/Radix). Alias `@/*` → `Frontend/src/*`. Porta fixa `3000`.
+- **Camadas:** `src/types/` (espelhando DTOs Go), `src/services/` (tudo via `services/common/api.ts`, `withCredentials: true`, **nunca** chamar axios fora de `src/services/` e sempre passar pelo gateway `:4000`), `src/schemas/` (Zod alinhado ao `binding`), `src/contexts/` (`AuthContext`, `ThemeContext`), `src/routes/`, `src/pages/`, `src/components/`.
+- **Menu lateral dinâmico:** vem de `user.menuItems` (tabela `menu_items` no `api.auth`, ícones `ph:` do Iconify). Use `id` do item como `key` do `Menu` (nunca `href`, que pode repetir). **Confira os `href` reais do banco** antes de criar rotas novas. Favoritos: até `5` (`MaxMenuFavorites` / `MAX_MENU_FAVORITES`, manter iguais).
+- **CRUD em página inteira:** criar/editar são páginas dedicadas (`Create*Page`, `Edit*Page` em `router.tsx`), **nunca modais**. Modais servem apenas para confirmação destrutiva/ação. Formulários usam `react-hook-form` + `zodResolver` + `FormField`; formulários longos usam `antd Tabs`.
+- **Layout, listas e responsividade:**
+  - Toda página começa com `PageHeader`; cadastre telas novas em `src/utils/breadcrumb.ts`.
+  - Breakpoints: `>=992px` menu fixo, `768–991px` só ícones + gaveta, `<768px` só gaveta.
+  - **Posição do rótulo:** formulário de 1 coluna pode ter rótulo ao lado; formulário com **2 ou mais colunas por linha** usa rótulo **em cima** com `stacked` em **todos** os campos (nunca misturar na mesma tela).
+  - Toda lista de cadastro usa `ResponsiveTable` (tabela `>=768px` / cartões `<768px`, ações via `RowAction[]`, `scroll={{ x: "max-content" }}`, `useActionButtonSize()`, `aria-label` em botão só com ícone).
+  - **Coluna `id` é a 1ª coluna** da grid em toda tabela/listagem de entidade salva (não aparece no cartão mobile).
+  - Listas paginadas buscam no servidor (`POST .../filter` + `useDebouncedValue`) com filtros na gaveta `FilterDrawer` + `FilterButton`; `Select` com `allowClear` e placeholder `"Todos…"` (sem opção `"Todos"` real).
+- **Máscaras:** CPF/CNPJ/telefone/CEP usam máscara na tela, mas enviam e gravam **somente dígitos puros** na API/banco.
+- **Siglas brasileiras:** `CNPJ`, `CPF`, `CEP`, `RG` mantêm o nome brasileiro em todas as camadas (Go, JSON, SQL, TS, Zod). Substantivos comuns seguem em inglês (`Company`, `User`, etc.).
+
+---
+
+## Fluxo de trabalho, papéis e planejamento
+
+- **Usuário conduz tudo:** cada tarefa nasce numa conversa; **sem Kanban** e **sem subagentes automáticos** (só crie subagentes se o usuário pedir).
+- **Escopo estrito:** faça apenas o pedido. Ao ver bug, melhoria ou dívida fora do escopo, avise em 1 linha e pergunte antes de agir.
+- **Serviços e navegador:** **nunca** derrube ou reinicie o backend do usuário (`run_services.bat` / `go run`); peça a ele. Automação de navegador (`agent-browser` ou browser tool) **só quando o usuário pedir** ou for a única forma.
+- **Controle em `Documentos/Planejamento/`:**
+  - `BACKLOG.md`: IDs `PREFIXO-NNN` (sequencial por módulo, nunca reaproveitado). **Somente o usuário marca `[x]`** após testar; ao implementar, mantenha `[ ]` com `(implementado, aguardando teste)`.
+  - `PROXIMA_VERSAO.md`: registro incremental desde o último release (acrescente uma linha ao terminar cada tarefa e mostre ao usuário).
+  - `TASK_ATUAL.md`: escopo fechado da tarefa em execução, usado na passagem PO → Executor → Revisor.
+  - Não edite `tasks_*.md` (arquivados ou `tasks_integrations.md`) nem escreva `Historico/log_*.md` sem pedido explícito. Nunca leia arquivos inteiros de `Arquivo/` (pesquise o trecho).
+- **Releases:** quando solicitado, leia `PROXIMA_VERSAO.md`, atualize `dbversion.go` (`AppVersion` sempre, `Required` se mudou banco), gere `releases/Release_<versão>.md` mantendo exatamente a estrutura de `releases/Release_2026.2.2.0.md` (7 seções + legenda `✅`/`⚠️`/`⏳`, refletindo só o que foi realmente testado; **nunca** incluir IP, servidor, usuários/dados de teste ou valores de senhas/segredos) e zere `PROXIMA_VERSAO.md`.
+- **Branches:** `develop` = homologação (VM de testes); `master` = produção (**nunca** faça merge na `master` por conta própria; hotfix sai da `master` e volta para a `develop`).
+- **4 papéis de trabalho (`.agent/roles/`):** `po_scrum.md` (PO/Scrum Master), `executor.md` (Executor estrito), `revisor.md` (Revisor/QA somente leitura) e `release.md` (Release Manager & DevOps).
+- **Skills:** `.agents/skills/` (espelhando `.claude/skills/`): `lumini_hub_dev_flow`, `lumini_hub_backend_architecture`, `lumini_hub_entity_creation`, `agent-browser`.
+- **Referência estendida:** `CLAUDE.md` (na raiz do repositório).
