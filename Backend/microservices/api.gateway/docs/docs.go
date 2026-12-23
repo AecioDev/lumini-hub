@@ -527,6 +527,82 @@ const docTemplate = `{
                 }
             }
         },
+        "/cep/{cep}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Devolve o endereço de um CEP e o ID da cidade, cadastrada sob demanda. Em cidade de CEP único, logradouro e bairro vêm vazios",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "CEP"
+                ],
+                "summary": "Consulta CEP",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "CEP, com ou sem máscara",
+                        "name": "cep",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/domain.ApiCep"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/companies": {
             "get": {
                 "security": [
@@ -1659,7 +1735,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Cadastra um cliente no sistema ERP",
+                "description": "Cadastra um cliente com os seus contatos (pelo menos um) e endereços numa única operação",
                 "consumes": [
                     "application/json"
                 ],
@@ -1693,7 +1769,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/domain.ApiCustomer"
+                                            "$ref": "#/definitions/domain.ApiCustomerDetail"
                                         }
                                     }
                                 }
@@ -1862,7 +1938,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Altera dados cadastrais de um cliente pelo ID",
+                "description": "Altera um cliente pelo ID. As listas de contatos e endereços enviadas substituem as atuais; sem o campo addresses, os endereços não mudam",
                 "consumes": [
                     "application/json"
                 ],
@@ -1903,7 +1979,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/domain.ApiCustomer"
+                                            "$ref": "#/definitions/domain.ApiCustomerDetail"
                                         }
                                     }
                                 }
@@ -1942,7 +2018,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Realiza soft delete de um cliente",
+                "description": "Realiza soft delete de um cliente, dos seus contatos e dos seus endereços",
                 "consumes": [
                     "application/json"
                 ],
@@ -3350,6 +3426,9 @@ const docTemplate = `{
                     "description": "Relacionamento com City",
                     "type": "integer"
                 },
+                "complement": {
+                    "type": "string"
+                },
                 "createdAt": {
                     "type": "string"
                 },
@@ -3362,10 +3441,14 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "is_primary": {
+                    "type": "boolean"
+                },
                 "neighborhood": {
                     "type": "string"
                 },
                 "number": {
+                    "description": "vazio: endereço sem número",
                     "type": "string"
                 },
                 "street": {
@@ -3379,6 +3462,73 @@ const docTemplate = `{
                 },
                 "zip_code": {
                     "description": "CEP com 8 dígitos",
+                    "type": "string"
+                }
+            }
+        },
+        "domain.AddressRequest": {
+            "type": "object",
+            "properties": {
+                "city_id": {
+                    "type": "integer"
+                },
+                "complement": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_primary": {
+                    "type": "boolean"
+                },
+                "neighborhood": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "number": {
+                    "type": "string",
+                    "maxLength": 20
+                },
+                "street": {
+                    "type": "string",
+                    "maxLength": 150
+                },
+                "zip_code": {
+                    "description": "só dígitos",
+                    "type": "string",
+                    "maxLength": 8
+                }
+            }
+        },
+        "domain.ApiAddress": {
+            "type": "object",
+            "properties": {
+                "city": {
+                    "$ref": "#/definitions/domain.ApiCity"
+                },
+                "city_id": {
+                    "type": "integer"
+                },
+                "complement": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_primary": {
+                    "type": "boolean"
+                },
+                "neighborhood": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "string"
+                },
+                "street": {
+                    "type": "string"
+                },
+                "zip_code": {
                     "type": "string"
                 }
             }
@@ -3431,6 +3581,49 @@ const docTemplate = `{
                 },
                 "pagination": {
                     "$ref": "#/definitions/utils.ApiPagination"
+                }
+            }
+        },
+        "domain.ApiCep": {
+            "type": "object",
+            "properties": {
+                "city_id": {
+                    "type": "integer"
+                },
+                "city_name": {
+                    "type": "string"
+                },
+                "neighborhood": {
+                    "type": "string"
+                },
+                "street": {
+                    "type": "string"
+                },
+                "uf": {
+                    "type": "string"
+                },
+                "zip_code": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.ApiCity": {
+            "type": "object",
+            "properties": {
+                "ibge_code": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "state_id": {
+                    "type": "integer"
+                },
+                "uf": {
+                    "type": "string"
                 }
             }
         },
@@ -3641,13 +3834,33 @@ const docTemplate = `{
                 }
             }
         },
+        "domain.ApiContact": {
+            "type": "object",
+            "properties": {
+                "contact": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_primary": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "domain.ApiCustomer": {
             "type": "object",
             "properties": {
                 "addresses": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Address"
+                        "$ref": "#/definitions/domain.ApiAddress"
                     }
                 },
                 "company_name": {
@@ -3656,7 +3869,7 @@ const docTemplate = `{
                 "contacts": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Contact"
+                        "$ref": "#/definitions/domain.ApiContact"
                     }
                 },
                 "created_at": {
@@ -3691,7 +3904,7 @@ const docTemplate = `{
                 "addresses": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Address"
+                        "$ref": "#/definitions/domain.ApiAddress"
                     }
                 },
                 "company_name": {
@@ -3700,7 +3913,7 @@ const docTemplate = `{
                 "contacts": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Contact"
+                        "$ref": "#/definitions/domain.ApiContact"
                     }
                 },
                 "created_at": {
@@ -3722,6 +3935,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "last_name": {
+                    "type": "string"
+                },
+                "notes": {
                     "type": "string"
                 },
                 "person_type": {
@@ -4176,7 +4392,6 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "contact": {
-                    "description": "Contato em si o email, o telefone etc",
                     "type": "string"
                 },
                 "createdAt": {
@@ -4191,19 +4406,49 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "is_primary": {
+                    "type": "boolean"
+                },
                 "name": {
-                    "description": "Um Nome para contato se for o caso",
+                    "description": "Um nome para o contato, se for o caso",
                     "type": "string"
                 },
                 "supplier_id": {
                     "type": "integer"
                 },
                 "type": {
-                    "description": "Tipo de Contato: email, Telefone, Celular",
+                    "description": "PHONE, MOBILE ou EMAIL",
                     "type": "string"
                 },
                 "updatedAt": {
                     "type": "string"
+                }
+            }
+        },
+        "domain.ContactRequest": {
+            "type": "object",
+            "properties": {
+                "contact": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_primary": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "PHONE",
+                        "MOBILE",
+                        "EMAIL"
+                    ]
                 }
             }
         },
@@ -4290,16 +4535,30 @@ const docTemplate = `{
         "domain.CreateCustomerRequest": {
             "type": "object",
             "required": [
-                "document_number",
+                "contacts",
                 "first_name",
                 "person_type"
             ],
             "properties": {
+                "addresses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.AddressRequest"
+                    }
+                },
                 "company_name": {
                     "type": "string",
                     "maxLength": 100
                 },
+                "contacts": {
+                    "description": "pelo menos um",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.ContactRequest"
+                    }
+                },
                 "document_number": {
+                    "description": "CPF opcional (F), CNPJ obrigatório (J)",
                     "type": "string",
                     "maxLength": 20
                 },
@@ -4319,7 +4578,11 @@ const docTemplate = `{
                     "maxLength": 255
                 },
                 "person_type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "F",
+                        "J"
+                    ]
                 }
             }
         },
@@ -4442,6 +4705,10 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "person_type": {
+                    "type": "string"
+                },
+                "search": {
+                    "description": "Search procura o texto no nome, sobrenome, razão social, documento e contatos (com ou sem máscara).",
                     "type": "string"
                 }
             }
@@ -4831,16 +5098,30 @@ const docTemplate = `{
         "domain.UpdateCustomerRequest": {
             "type": "object",
             "required": [
-                "document_number",
+                "contacts",
                 "first_name",
-                "is_active"
+                "person_type"
             ],
             "properties": {
+                "addresses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.AddressRequest"
+                    }
+                },
                 "company_name": {
                     "type": "string",
                     "maxLength": 100
                 },
+                "contacts": {
+                    "description": "As listas enviadas substituem as atuais: item com id é atualizado, sem id é criado, e o que não\nveio é excluído. Sem ` + "`" + `addresses` + "`" + ` no JSON, os endereços ficam como estão; lista vazia remove todos.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.ContactRequest"
+                    }
+                },
                 "document_number": {
+                    "description": "CPF opcional (F), CNPJ obrigatório (J)",
                     "type": "string",
                     "maxLength": 20
                 },
@@ -4849,6 +5130,7 @@ const docTemplate = `{
                     "maxLength": 100
                 },
                 "is_active": {
+                    "description": "Sem ` + "`" + `binding:\"required\"` + "`" + ` de propósito: num bool, \"required\" exige true\n(zero value é false), o que impediria desativar um cliente via PUT.",
                     "type": "boolean"
                 },
                 "last_name": {
@@ -4858,6 +5140,13 @@ const docTemplate = `{
                 "notes": {
                     "type": "string",
                     "maxLength": 255
+                },
+                "person_type": {
+                    "type": "string",
+                    "enum": [
+                        "F",
+                        "J"
+                    ]
                 }
             }
         },

@@ -7,6 +7,9 @@ import (
 // UnitOfWork gerencia a persistência atômica e transações no microsserviço Core
 type UnitOfWork interface {
 	Customers() CustomerRepository
+	Contacts() ContactRepository
+	Addresses() AddressRepository
+	Geography() GeographyRepository
 	Suppliers() SupplierRepository
 	Companies() CompanyRepository
 	CompanyFiscalConfigs() CompanyFiscalConfigRepository
@@ -29,6 +32,21 @@ func NewUnitOfWork(db *gorm.DB) UnitOfWork {
 // Customers fornece acesso ao repositório de clientes sob o escopo atual (banco ou transação ativa)
 func (u *GormUnitOfWork) Customers() CustomerRepository {
 	return NewCustomerRepository(u.db)
+}
+
+// Contacts fornece acesso ao repositório de contatos sob o escopo atual (banco ou transação ativa)
+func (u *GormUnitOfWork) Contacts() ContactRepository {
+	return NewContactRepository(u.db)
+}
+
+// Addresses fornece acesso ao repositório de endereços sob o escopo atual (banco ou transação ativa)
+func (u *GormUnitOfWork) Addresses() AddressRepository {
+	return NewAddressRepository(u.db)
+}
+
+// Geography fornece acesso a país, estado e cidade sob o escopo atual (banco ou transação ativa)
+func (u *GormUnitOfWork) Geography() GeographyRepository {
+	return NewGeographyRepository(u.db)
 }
 
 // Suppliers fornece acesso ao repositório de fornecedores sob o escopo atual (banco ou transação ativa)

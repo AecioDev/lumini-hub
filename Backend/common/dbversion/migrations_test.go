@@ -80,6 +80,7 @@ func TestMigracoesEmbutidas_BancoNovoEBancoAntigo(t *testing.T) {
 		`CREATE TABLE customers (id serial, document_number varchar(20), deleted_at timestamptz, CONSTRAINT uni_customers_document_number UNIQUE (document_number))`,
 		`CREATE TABLE suppliers (id serial, document_number varchar(20), deleted_at timestamptz, CONSTRAINT uni_suppliers_document_number UNIQUE (document_number))`,
 		`CREATE TABLE companies (id serial, cnpj varchar(20), deleted_at timestamptz)`,
+		`CREATE TABLE contact (id serial, customer_id bigint, supplier_id bigint, type text NOT NULL, contact text NOT NULL, deleted_at timestamptz, CONSTRAINT uni_contact_contact UNIQUE (contact))`,
 		`CREATE TABLE permissions (id serial, permission text, module text, description text, deleted_at timestamptz)`,
 		`INSERT INTO permissions (permission, module, description) VALUES ('roles.view', 'Develop', 'Visualizar usuários')`,
 	} {
@@ -107,5 +108,47 @@ func TestMigracoesEmbutidas_BancoNovoEBancoAntigo(t *testing.T) {
 	db.Raw(`SELECT description FROM permissions WHERE permission = 'roles.view'`).Scan(&desc)
 	if desc != "Visualizar perfis" {
 		t.Errorf("descrição = %q, esperado o texto corrigido do CFG-041", desc)
+	}
+}
+
+// VND-001: rodar a 0003 de novo num banco já migrado não dá erro, e as regras novas valem.
+func TestMigracao0003_IdempotenteERegrasDeCliente(t *testing.T) {
+	db := testutil.OpenTestDB(t)
+	for _, ddl := range []string{
+		`CREATE TABLE customers (id serial, document_number varchar(20), deleted_at timestamptz)`,
+		`CREATE UNIQUE INDEX idx_customers_document_number ON customers (document_number) WHERE deleted_at IS NULL`,
+		`CREATE TABLE contact (id serial, customer_id bigint, supplier_id bigint, type text NOT NULL, contact text NOT NULL, deleted_at timestamptz, CONSTRAINT uni_contact_contact UNIQUE (contact))`,
+	} {
+		if err := db.Exec(ddl).Error; err != nil {
+			t.Fatalf("%s: %v", ddl, err)
+		}
+	}
+	body, err := embeddedMigrations.ReadFile("migrations/0003_vnd001_clientes_documento_e_celular.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for run := 1; run <= 2; run++ {
+		if err := db.Exec(string(body)).Error; err != nil {
+			t.Fatalf("execução %d: %v", run, err)
+		}
+	}
+
+	for _, step := range []struct {
+		sql string
+		ok  bool
+	}{
+		{`INSERT INTO customers (document_number) VALUES (''), ('')`, true},
+		{`INSERT INTO customers (document_number) VALUES ('1')`, true},
+		{`INSERT INTO customers (document_number) VALUES ('1')`, false},
+		{`INSERT INTO contact (customer_id, type, contact) VALUES (1, 'PHONE', '6733334444'), (2, 'PHONE', '6733334444')`, true},
+		{`INSERT INTO contact (customer_id, type, contact) VALUES (1, 'MOBILE', '67999998888')`, true},
+		{`INSERT INTO contact (supplier_id, type, contact) VALUES (1, 'MOBILE', '67999998888')`, true},
+		{`INSERT INTO contact (customer_id, type, contact) VALUES (2, 'MOBILE', '67999998888')`, false},
+		{`UPDATE contact SET deleted_at = now() WHERE customer_id = 1`, true},
+		{`INSERT INTO contact (customer_id, type, contact) VALUES (2, 'MOBILE', '67999998888')`, true},
+	} {
+		if err := db.Exec(step.sql).Error; (err == nil) != step.ok {
+			t.Errorf("%s: erro = %v, quer aceito = %v", step.sql, err, step.ok)
+		}
 	}
 }

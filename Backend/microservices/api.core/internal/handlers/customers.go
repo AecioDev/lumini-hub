@@ -114,12 +114,12 @@ func (h *CustomerHandler) GetCustomer(c *gin.Context) {
 
 // CreateCustomer cria um novo cliente
 // @Summary      Cria novo cliente
-// @Description  Cadastra um cliente no sistema ERP
+// @Description  Cadastra um cliente com os seus contatos (pelo menos um) e endereços numa única operação
 // @Tags         Clientes
 // @Accept       json
 // @Produce      json
 // @Param        customer  body      domain.CreateCustomerRequest  true  "Dados do Cliente"
-// @Success      201       {object}  utils.Response{data=domain.ApiCustomer}
+// @Success      201       {object}  utils.Response{data=domain.ApiCustomerDetail}
 // @Failure      400       {object}  utils.Response
 // @Failure      401       {object}  utils.Response
 // @Failure      500       {object}  utils.Response
@@ -153,13 +153,13 @@ func (h *CustomerHandler) CreateCustomer(c *gin.Context) {
 
 // UpdateCustomer atualiza um cliente existente
 // @Summary      Atualiza cliente
-// @Description  Altera dados cadastrais de um cliente pelo ID
+// @Description  Altera um cliente pelo ID. As listas de contatos e endereços enviadas substituem as atuais; sem o campo addresses, os endereços não mudam
 // @Tags         Clientes
 // @Accept       json
 // @Produce      json
 // @Param        id        path      int                           true  "ID do Cliente"
 // @Param        customer  body      domain.UpdateCustomerRequest  true  "Novos dados do cliente"
-// @Success      200       {object}  utils.Response{data=domain.ApiCustomer}
+// @Success      200       {object}  utils.Response{data=domain.ApiCustomerDetail}
 // @Failure      400       {object}  utils.Response
 // @Failure      401       {object}  utils.Response
 // @Failure      404       {object}  utils.Response
@@ -195,7 +195,7 @@ func (h *CustomerHandler) UpdateCustomer(c *gin.Context) {
 
 // DeleteCustomer exclui um cliente pelo ID
 // @Summary      Exclui cliente
-// @Description  Realiza soft delete de um cliente
+// @Description  Realiza soft delete de um cliente, dos seus contatos e dos seus endereços
 // @Tags         Clientes
 // @Accept       json
 // @Produce      json

@@ -47,12 +47,14 @@ func (City) TableName() string {
 type Address struct {
 	gorm.Model
 
-	Street       string `gorm:"not null" json:"street"`
-	Number       string `json:"number"`
-	Neighborhood string `gorm:"not null" json:"neighborhood"`
+	Street       string `gorm:"size:150;not null" json:"street"`
+	Number       string `gorm:"size:20" json:"number"` // vazio: endereço sem número
+	Neighborhood string `gorm:"size:100;not null" json:"neighborhood"`
+	Complement   string `gorm:"size:100" json:"complement"`
 	ZipCode      string `gorm:"not null;size:8" json:"zip_code"` // CEP com 8 dígitos
 	CityID       uint   `gorm:"not null" json:"city_id"`         // Relacionamento com City
 	City         City   `gorm:"foreignKey:CityID" json:"city"`   // Associação com a cidade
+	IsPrimary    bool   `gorm:"not null;default:false" json:"is_primary"`
 
 	CustomerID *uint `gorm:"index" json:"customer_id,omitempty"`
 	SupplierID *uint `gorm:"index" json:"supplier_id,omitempty"`
@@ -61,4 +63,79 @@ type Address struct {
 // TableName especifica o nome da tabela
 func (Address) TableName() string {
 	return "address"
+}
+
+// AddressRequest é um endereço enviado junto com o cliente. Com `id`, atualiza o endereço existente;
+// sem, cria um novo. Aqui só o tamanho é conferido: as demais regras ficam no CustomerValidator, que
+// aponta o item da lista no nome do campo (ex.: addresses.0.street).
+type AddressRequest struct {
+	ID           uint   `json:"id"`
+	Street       string `json:"street" binding:"max=150"`
+	Number       string `json:"number" binding:"max=20"`
+	Neighborhood string `json:"neighborhood" binding:"max=100"`
+	Complement   string `json:"complement" binding:"max=100"`
+	ZipCode      string `json:"zip_code" binding:"max=8"` // só dígitos
+	CityID       uint   `json:"city_id"`
+	IsPrimary    bool   `json:"is_primary"`
+}
+
+// ApiCity representa a cidade de um endereço para exibição
+type ApiCity struct {
+	ID       uint   `json:"id"`
+	Name     string `json:"name"`
+	IBGECode string `json:"ibge_code"`
+	StateID  uint   `json:"state_id"`
+	UF       string `json:"uf"`
+}
+
+// ApiAddress representa um endereço para exibição
+type ApiAddress struct {
+	ID           uint    `json:"id"`
+	Street       string  `json:"street"`
+	Number       string  `json:"number"`
+	Neighborhood string  `json:"neighborhood"`
+	Complement   string  `json:"complement"`
+	ZipCode      string  `json:"zip_code"`
+	CityID       uint    `json:"city_id"`
+	City         ApiCity `json:"city"`
+	IsPrimary    bool    `json:"is_primary"`
+}
+
+// ApiAddressesFromModel converte os endereços (com City.State carregados) para exibição. Lista vazia
+// devolve nil.
+func ApiAddressesFromModel(addresses []Address) *[]ApiAddress {
+	if len(addresses) == 0 {
+		return nil
+	}
+	dtos := make([]ApiAddress, 0, len(addresses))
+	for _, a := range addresses {
+		dtos = append(dtos, ApiAddress{
+			ID:           a.ID,
+			Street:       a.Street,
+			Number:       a.Number,
+			Neighborhood: a.Neighborhood,
+			Complement:   a.Complement,
+			ZipCode:      a.ZipCode,
+			CityID:       a.CityID,
+			City: ApiCity{
+				ID:       a.City.ID,
+				Name:     a.City.Name,
+				IBGECode: a.City.IBGECode,
+				StateID:  a.City.StateID,
+				UF:       a.City.State.UF,
+			},
+			IsPrimary: a.IsPrimary,
+		})
+	}
+	return &dtos
+}
+
+// ApiCep é o resultado da consulta de um CEP. Em cidade de CEP único, logradouro e bairro vêm vazios.
+type ApiCep struct {
+	ZipCode      string `json:"zip_code"`
+	Street       string `json:"street"`
+	Neighborhood string `json:"neighborhood"`
+	CityID       uint   `json:"city_id"`
+	CityName     string `json:"city_name"`
+	UF           string `json:"uf"`
 }

@@ -22,7 +22,7 @@ type Customer struct {
 	FirstName      string `gorm:"size:100" json:"first_name"`
 	LastName       string `gorm:"size:100" json:"last_name"`
 	PersonType     string `gorm:"default:F" json:"person_type"`          // F: Física, J: Jurídica
-	DocumentNumber string `gorm:"size:20;uniqueIndex:idx_customers_document_number,where:deleted_at IS NULL" json:"document_number"` // CPF ou CNPJ
+	DocumentNumber string `gorm:"size:20;uniqueIndex:idx_customers_document_number,where:deleted_at IS NULL AND document_number <> ''" json:"document_number"` // CPF ou CNPJ, sem pontuação; vazio se não informado
 	CompanyName    string `gorm:"size:100" json:"company_name"`
 	IsActive       bool   `gorm:"default:true" json:"is_active"`
 	Notes          string `gorm:"size:255" json:"notes"`
@@ -45,21 +45,32 @@ func (Customer) TableName() string {
 type CreateCustomerRequest struct {
 	FirstName      string `json:"first_name" binding:"required,max=100"`
 	LastName       string `json:"last_name" binding:"omitempty,max=100"`
-	PersonType     string `json:"person_type" binding:"required"`
-	DocumentNumber string `json:"document_number" binding:"required,max=20"`
+	PersonType     string `json:"person_type" binding:"required,oneof=F J"`
+	DocumentNumber string `json:"document_number" binding:"omitempty,max=20"` // CPF opcional (F), CNPJ obrigatório (J)
 	CompanyName    string `json:"company_name" binding:"omitempty,max=100"`
 	IsActive       bool   `json:"is_active"`
 	Notes          string `json:"notes" binding:"omitempty,max=255"`
+
+	Contacts  []ContactRequest `json:"contacts" binding:"required,dive"` // pelo menos um
+	Addresses []AddressRequest `json:"addresses" binding:"omitempty,dive"`
 }
 
 // UpdateCustomerRequest representa os dados para atualizar um cliente
 type UpdateCustomerRequest struct {
 	FirstName      string `json:"first_name" binding:"required,max=100"`
 	LastName       string `json:"last_name" binding:"omitempty,max=100"`
-	DocumentNumber string `json:"document_number" binding:"required,max=20"`
+	PersonType     string `json:"person_type" binding:"required,oneof=F J"`
+	DocumentNumber string `json:"document_number" binding:"omitempty,max=20"` // CPF opcional (F), CNPJ obrigatório (J)
 	CompanyName    string `json:"company_name" binding:"omitempty,max=100"`
-	IsActive       bool   `json:"is_active" binding:"required"`
-	Notes          string `json:"notes" binding:"omitempty,max=255"`
+	// Sem `binding:"required"` de propósito: num bool, "required" exige true
+	// (zero value é false), o que impediria desativar um cliente via PUT.
+	IsActive bool   `json:"is_active"`
+	Notes    string `json:"notes" binding:"omitempty,max=255"`
+
+	// As listas enviadas substituem as atuais: item com id é atualizado, sem id é criado, e o que não
+	// veio é excluído. Sem `addresses` no JSON, os endereços ficam como estão; lista vazia remove todos.
+	Contacts  []ContactRequest `json:"contacts" binding:"required,dive"` // pelo menos um
+	Addresses []AddressRequest `json:"addresses" binding:"omitempty,dive"`
 }
 
 // ApiCustomer representa os dados de cliente para exibição
@@ -73,8 +84,8 @@ type ApiCustomer struct {
 	IsActive       bool       `json:"is_active"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
-	Addresses      *[]Address `json:"addresses,omitempty"`
-	Contacts       *[]Contact `json:"contacts,omitempty"`
+	Addresses      *[]ApiAddress `json:"addresses,omitempty"`
+	Contacts       *[]ApiContact `json:"contacts,omitempty"`
 }
 
 // ApiCustomerDetail representa os dados detalhados de cliente para exibição
@@ -86,8 +97,9 @@ type ApiCustomerDetail struct {
 	DocumentNumber string     `json:"document_number"`
 	CompanyName    string     `json:"company_name"`
 	IsActive       bool       `json:"is_active"`
-	Addresses      *[]Address `json:"addresses,omitempty"`
-	Contacts       *[]Contact `json:"contacts,omitempty"`
+	Notes          string     `json:"notes"`
+	Addresses      *[]ApiAddress `json:"addresses,omitempty"`
+	Contacts       *[]ApiContact `json:"contacts,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 	CreatedBy      *ApiUser   `json:"created_by,omitempty"`
 	UpdatedBy      *ApiUser   `json:"updated_by,omitempty"`
@@ -114,12 +126,8 @@ func ApiCustomerFromModel(c Customer) ApiCustomer {
 		UpdatedAt:      c.UpdatedAt,
 	}
 
-	if len(c.Addresses) > 0 {
-		dto.Addresses = &c.Addresses
-	}
-	if len(c.Contacts) > 0 {
-		dto.Contacts = &c.Contacts
-	}
+	dto.Addresses = ApiAddressesFromModel(c.Addresses)
+	dto.Contacts = ApiContactsFromModel(c.Contacts)
 
 	return dto
 }
@@ -134,16 +142,13 @@ func ApiCustomerDetailFromModel(c Customer) ApiCustomerDetail {
 		DocumentNumber: c.DocumentNumber,
 		CompanyName:    c.CompanyName,
 		IsActive:       c.IsActive,
+		Notes:          c.Notes,
 		CreatedAt:      c.CreatedAt,
 		UpdatedAt:      c.UpdatedAt,
 	}
 
-	if len(c.Addresses) > 0 {
-		dto.Addresses = &c.Addresses
-	}
-	if len(c.Contacts) > 0 {
-		dto.Contacts = &c.Contacts
-	}
+	dto.Addresses = ApiAddressesFromModel(c.Addresses)
+	dto.Contacts = ApiContactsFromModel(c.Contacts)
 
 	// Criar instâncias fictícias ou preenchidas apenas com ID para created_by/updated_by
 	// já que o relacionamento de banco não existe mais de forma física (com preloads de User).
@@ -166,6 +171,8 @@ func ApiCustomerDetailFromModel(c Customer) ApiCustomerDetail {
 
 // CustomerFilterRequest define os parâmetros para busca filtrada e paginada de clientes via HTTP POST
 type CustomerFilterRequest struct {
+	// Search procura o texto no nome, sobrenome, razão social, documento e contatos (com ou sem máscara).
+	Search         string  `json:"search"`
 	ID             *uint   `json:"id"`
 	FirstName      string  `json:"first_name"`
 	LastName       string  `json:"last_name"`

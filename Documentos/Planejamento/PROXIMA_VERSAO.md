@@ -8,15 +8,17 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Mudanças que afetam o banco ou a configuração do servidor
 
-(nenhuma desde o último release)
+- **Muda o banco** (VND-001, CFG-040): colunas novas `contact.is_primary`, `address.complement` e `address.is_primary`; tamanho definido em `contact.contact` e `contact.name` (100), `address.street` (150), `address.number` (20) e `address.neighborhood` (100), pelo `AutoMigrate` do `api.core`. Migração `0003_vnd001_clientes_documento_e_celular.sql`: o documento do cliente continua único, mas vários clientes podem ficar sem documento; o contato deixa de ser único na tabela inteira, e só o celular é único entre clientes.
+- **Servidor** (CFG-040): o `api.core` precisa de saída para a internet (HTTPS) até `viacep.com.br`, para a consulta de CEP. Sem ela, só essa consulta falha, com aviso ao usuário.
 
 ## Novidades e melhorias
 
-(nenhuma)
+- **VND-001 (etapa 1 de 2, só o backend; a tela vem na etapa 2):** o cliente é gravado junto com contatos (pelo menos um) e endereços, com um principal em cada lista. CPF opcional na pessoa física e CNPJ obrigatório na jurídica, com dígito verificador conferido e aceitando o novo CNPJ com letras. O celular é único entre clientes, e o erro diz de quem ele é. Busca única por nome, razão social, documento ou contato, com ou sem máscara. Excluir o cliente exclui também contatos e endereços. (implementado, aguardando teste)
+- **CFG-040 (parte de CEP e geografia):** consulta de CEP (`GET /api/cep/:cep`), que cadastra país, estado e cidade quando faltam. (implementado, aguardando teste)
 
 ## Correções
 
-(nenhuma)
+- **VND-001:** desativar um cliente pela API era recusado; agora funciona. A observação do cliente passa a voltar na consulta. Documento repetido aponta sempre o campo `document_number`. (implementado, aguardando teste)
 
 ## Interno (não afeta o servidor)
 

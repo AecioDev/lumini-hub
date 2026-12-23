@@ -3,6 +3,7 @@ package routes
 import (
 	"lumini-hub/api.core/internal/handlers"
 	"lumini-hub/api.core/internal/repository"
+	"lumini-hub/api.core/internal/service"
 	"lumini-hub/common/config"
 	"lumini-hub/common/middlewares"
 
@@ -14,6 +15,7 @@ func SetupRoutes(router *gin.RouterGroup, uow repository.UnitOfWork, cfg *config
 	// Handlers
 	customerHandler := handlers.NewCustomerHandler(uow)
 	supplierHandler := handlers.NewSupplierHandler(uow)
+	cepHandler := handlers.NewCepHandler(uow, service.ViaCepBaseURL)
 	companyHandler := handlers.NewCompanyHandler(uow)
 	companyFiscalConfigHandler := handlers.NewCompanyFiscalConfigHandler(uow, cfg.Security.CertificateEncryptionKey)
 	mailConfigHandler := handlers.NewMailConfigHandler(uow, cfg.Security.CertificateEncryptionKey)
@@ -29,6 +31,10 @@ func SetupRoutes(router *gin.RouterGroup, uow repository.UnitOfWork, cfg *config
 		customers.PUT("/:id", middlewares.RequirePermission("customers.edit"), customerHandler.UpdateCustomer)
 		customers.DELETE("/:id", middlewares.RequirePermission("customers.delete"), customerHandler.DeleteCustomer)
 	}
+
+	// Consulta de CEP: sem RequirePermission de propósito, qualquer usuário logado pode consultar (é usada
+	// por mais de um cadastro e devolve só dados públicos).
+	router.GET("/cep/:cep", middlewares.AuthMiddleware(cfg), cepHandler.GetCep)
 
 	// Rotas de Fornecedores (todas protegidas)
 	suppliers := router.Group("/suppliers")

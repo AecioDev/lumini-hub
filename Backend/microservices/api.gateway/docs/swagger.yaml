@@ -9,6 +9,8 @@ definitions:
       city_id:
         description: Relacionamento com City
         type: integer
+      complement:
+        type: string
       createdAt:
         type: string
       customer_id:
@@ -17,9 +19,12 @@ definitions:
         $ref: '#/definitions/gorm.DeletedAt'
       id:
         type: integer
+      is_primary:
+        type: boolean
       neighborhood:
         type: string
       number:
+        description: 'vazio: endereço sem número'
         type: string
       street:
         type: string
@@ -29,6 +34,52 @@ definitions:
         type: string
       zip_code:
         description: CEP com 8 dígitos
+        type: string
+    type: object
+  domain.AddressRequest:
+    properties:
+      city_id:
+        type: integer
+      complement:
+        maxLength: 100
+        type: string
+      id:
+        type: integer
+      is_primary:
+        type: boolean
+      neighborhood:
+        maxLength: 100
+        type: string
+      number:
+        maxLength: 20
+        type: string
+      street:
+        maxLength: 150
+        type: string
+      zip_code:
+        description: só dígitos
+        maxLength: 8
+        type: string
+    type: object
+  domain.ApiAddress:
+    properties:
+      city:
+        $ref: '#/definitions/domain.ApiCity'
+      city_id:
+        type: integer
+      complement:
+        type: string
+      id:
+        type: integer
+      is_primary:
+        type: boolean
+      neighborhood:
+        type: string
+      number:
+        type: string
+      street:
+        type: string
+      zip_code:
         type: string
     type: object
   domain.ApiAuditLog:
@@ -66,6 +117,34 @@ definitions:
         type: array
       pagination:
         $ref: '#/definitions/utils.ApiPagination'
+    type: object
+  domain.ApiCep:
+    properties:
+      city_id:
+        type: integer
+      city_name:
+        type: string
+      neighborhood:
+        type: string
+      street:
+        type: string
+      uf:
+        type: string
+      zip_code:
+        type: string
+    type: object
+  domain.ApiCity:
+    properties:
+      ibge_code:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      state_id:
+        type: integer
+      uf:
+        type: string
     type: object
   domain.ApiCompany:
     properties:
@@ -203,17 +282,30 @@ definitions:
           $ref: '#/definitions/domain.ApiCompany'
         type: array
     type: object
+  domain.ApiContact:
+    properties:
+      contact:
+        type: string
+      id:
+        type: integer
+      is_primary:
+        type: boolean
+      name:
+        type: string
+      type:
+        type: string
+    type: object
   domain.ApiCustomer:
     properties:
       addresses:
         items:
-          $ref: '#/definitions/domain.Address'
+          $ref: '#/definitions/domain.ApiAddress'
         type: array
       company_name:
         type: string
       contacts:
         items:
-          $ref: '#/definitions/domain.Contact'
+          $ref: '#/definitions/domain.ApiContact'
         type: array
       created_at:
         type: string
@@ -236,13 +328,13 @@ definitions:
     properties:
       addresses:
         items:
-          $ref: '#/definitions/domain.Address'
+          $ref: '#/definitions/domain.ApiAddress'
         type: array
       company_name:
         type: string
       contacts:
         items:
-          $ref: '#/definitions/domain.Contact'
+          $ref: '#/definitions/domain.ApiContact'
         type: array
       created_at:
         type: string
@@ -257,6 +349,8 @@ definitions:
       is_active:
         type: boolean
       last_name:
+        type: string
+      notes:
         type: string
       person_type:
         type: string
@@ -571,7 +665,6 @@ definitions:
   domain.Contact:
     properties:
       contact:
-        description: Contato em si o email, o telefone etc
         type: string
       createdAt:
         type: string
@@ -581,15 +674,36 @@ definitions:
         $ref: '#/definitions/gorm.DeletedAt'
       id:
         type: integer
+      is_primary:
+        type: boolean
       name:
-        description: Um Nome para contato se for o caso
+        description: Um nome para o contato, se for o caso
         type: string
       supplier_id:
         type: integer
       type:
-        description: 'Tipo de Contato: email, Telefone, Celular'
+        description: PHONE, MOBILE ou EMAIL
         type: string
       updatedAt:
+        type: string
+    type: object
+  domain.ContactRequest:
+    properties:
+      contact:
+        maxLength: 100
+        type: string
+      id:
+        type: integer
+      is_primary:
+        type: boolean
+      name:
+        maxLength: 100
+        type: string
+      type:
+        enum:
+        - PHONE
+        - MOBILE
+        - EMAIL
         type: string
     type: object
   domain.Country:
@@ -650,10 +764,20 @@ definitions:
     type: object
   domain.CreateCustomerRequest:
     properties:
+      addresses:
+        items:
+          $ref: '#/definitions/domain.AddressRequest'
+        type: array
       company_name:
         maxLength: 100
         type: string
+      contacts:
+        description: pelo menos um
+        items:
+          $ref: '#/definitions/domain.ContactRequest'
+        type: array
       document_number:
+        description: CPF opcional (F), CNPJ obrigatório (J)
         maxLength: 20
         type: string
       first_name:
@@ -668,9 +792,12 @@ definitions:
         maxLength: 255
         type: string
       person_type:
+        enum:
+        - F
+        - J
         type: string
     required:
-    - document_number
+    - contacts
     - first_name
     - person_type
     type: object
@@ -765,6 +892,10 @@ definitions:
       page_size:
         type: integer
       person_type:
+        type: string
+      search:
+        description: Search procura o texto no nome, sobrenome, razão social, documento
+          e contatos (com ou sem máscara).
         type: string
     type: object
   domain.ForgotPasswordRequest:
@@ -1040,16 +1171,31 @@ definitions:
     type: object
   domain.UpdateCustomerRequest:
     properties:
+      addresses:
+        items:
+          $ref: '#/definitions/domain.AddressRequest'
+        type: array
       company_name:
         maxLength: 100
         type: string
+      contacts:
+        description: |-
+          As listas enviadas substituem as atuais: item com id é atualizado, sem id é criado, e o que não
+          veio é excluído. Sem `addresses` no JSON, os endereços ficam como estão; lista vazia remove todos.
+        items:
+          $ref: '#/definitions/domain.ContactRequest'
+        type: array
       document_number:
+        description: CPF opcional (F), CNPJ obrigatório (J)
         maxLength: 20
         type: string
       first_name:
         maxLength: 100
         type: string
       is_active:
+        description: |-
+          Sem `binding:"required"` de propósito: num bool, "required" exige true
+          (zero value é false), o que impediria desativar um cliente via PUT.
         type: boolean
       last_name:
         maxLength: 100
@@ -1057,10 +1203,15 @@ definitions:
       notes:
         maxLength: 255
         type: string
+      person_type:
+        enum:
+        - F
+        - J
+        type: string
     required:
-    - document_number
+    - contacts
     - first_name
-    - is_active
+    - person_type
     type: object
   domain.UpdateSupplierRequest:
     properties:
@@ -1584,6 +1735,53 @@ paths:
       summary: Obtém as versões do sistema e do banco
       tags:
       - Autenticação
+  /cep/{cep}:
+    get:
+      description: Devolve o endereço de um CEP e o ID da cidade, cadastrada sob demanda.
+        Em cidade de CEP único, logradouro e bairro vêm vazios
+      parameters:
+      - description: CEP, com ou sem máscara
+        in: path
+        name: cep
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.ApiCep'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Consulta CEP
+      tags:
+      - CEP
   /companies:
     get:
       consumes:
@@ -2285,7 +2483,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Cadastra um cliente no sistema ERP
+      description: Cadastra um cliente com os seus contatos (pelo menos um) e endereços
+        numa única operação
       parameters:
       - description: Dados do Cliente
         in: body
@@ -2303,7 +2502,7 @@ paths:
             - $ref: '#/definitions/utils.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/domain.ApiCustomer'
+                  $ref: '#/definitions/domain.ApiCustomerDetail'
               type: object
         "400":
           description: Bad Request
@@ -2326,7 +2525,8 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Realiza soft delete de um cliente
+      description: Realiza soft delete de um cliente, dos seus contatos e dos seus
+        endereços
       parameters:
       - description: ID do Cliente
         in: path
@@ -2399,7 +2599,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Altera dados cadastrais de um cliente pelo ID
+      description: Altera um cliente pelo ID. As listas de contatos e endereços enviadas
+        substituem as atuais; sem o campo addresses, os endereços não mudam
       parameters:
       - description: ID do Cliente
         in: path
@@ -2422,7 +2623,7 @@ paths:
             - $ref: '#/definitions/utils.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/domain.ApiCustomer'
+                  $ref: '#/definitions/domain.ApiCustomerDetail'
               type: object
         "400":
           description: Bad Request

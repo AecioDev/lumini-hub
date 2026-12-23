@@ -10,9 +10,12 @@ import (
 
 // Regras de negócio do Cliente. Precisam de Postgres: sem TEST_DATABASE_URL são ignoradas.
 
-func novoCliente(t *testing.T, s *CustomerService, nome, doc string) *domain.ApiCustomer {
+// umEmail é o contato mínimo dos testes que não tratam de contatos (e-mail pode repetir entre clientes).
+var umEmail = []domain.ContactRequest{{Type: domain.ContactTypeEmail, Contact: "contato@exemplo.com"}}
+
+func novoCliente(t *testing.T, s *CustomerService, nome, doc string) *domain.ApiCustomerDetail {
 	t.Helper()
-	c, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: nome, PersonType: "F", DocumentNumber: doc}, 1)
+	c, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: nome, PersonType: "F", DocumentNumber: doc, Contacts: umEmail}, 1)
 	if err != nil {
 		t.Fatalf("criar cliente %q: %v", nome, err)
 	}
@@ -22,7 +25,7 @@ func novoCliente(t *testing.T, s *CustomerService, nome, doc string) *domain.Api
 func TestCliente_CriacaoGravaSoDigitosEAutor(t *testing.T) {
 	s := NewCustomerService(newTestUow(t))
 
-	c, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Maria", PersonType: "F", DocumentNumber: "123.456.789-09"}, 7)
+	c, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Maria", PersonType: "F", DocumentNumber: "123.456.789-09", Contacts: umEmail}, 7)
 	if err != nil {
 		t.Fatalf("criar: %v", err)
 	}
@@ -46,37 +49,37 @@ func TestCliente_DocumentoDuplicadoComOuSemMascara(t *testing.T) {
 	novoCliente(t, s, "Maria", "123.456.789-09")
 
 	for _, repetido := range []string{"12345678909", "123.456.789-09"} {
-		_, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Outra", PersonType: "F", DocumentNumber: repetido}, 1)
-		exigeErroNoCampo(t, err, "document")
+		_, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Outra", PersonType: "F", DocumentNumber: repetido, Contacts: umEmail}, 1)
+		exigeErroNoCampo(t, err, "document_number")
 	}
 }
 
 func TestCliente_NomeMuitoCurto(t *testing.T) {
 	s := NewCustomerService(newTestUow(t))
 
-	_, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Al", PersonType: "F", DocumentNumber: "11122233344"}, 1)
+	_, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Al", PersonType: "F", DocumentNumber: "52998224725", Contacts: umEmail}, 1)
 	exigeErroNoCampo(t, err, "first_name")
-	_, err = s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Alice", LastName: "Li", PersonType: "F", DocumentNumber: "11122233344"}, 1)
+	_, err = s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Alice", LastName: "Li", PersonType: "F", DocumentNumber: "52998224725", Contacts: umEmail}, 1)
 	exigeErroNoCampo(t, err, "last_name")
 }
 
 func TestCliente_Atualizacao(t *testing.T) {
 	s := NewCustomerService(newTestUow(t))
-	a := novoCliente(t, s, "Ana", "111.111.111-11")
-	novoCliente(t, s, "Bia", "222.222.222-22")
+	a := novoCliente(t, s, "Ana", "529.982.247-25")
+	novoCliente(t, s, "Bia", "111.444.777-35")
 
 	// manter o próprio documento (mascarado) não é duplicidade
-	if _, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana Maria", DocumentNumber: "111.111.111-11", IsActive: true}); err != nil {
+	if _, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana Maria", DocumentNumber: "529.982.247-25", IsActive: true, PersonType: "F", Contacts: umEmail}); err != nil {
 		t.Fatalf("manter o próprio documento: %v", err)
 	}
 	// o de outro cliente é
-	_, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana", DocumentNumber: "222.222.222-22", IsActive: true})
+	_, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana", DocumentNumber: "111.444.777-35", IsActive: true, PersonType: "F", Contacts: umEmail})
 	exigeErroNoCampo(t, err, "document_number")
 
-	_, err = s.UpdateCustomer(9999, domain.UpdateCustomerRequest{FirstName: "Fantasma", DocumentNumber: "333.333.333-33", IsActive: true})
+	_, err = s.UpdateCustomer(9999, domain.UpdateCustomerRequest{FirstName: "Fantasma", DocumentNumber: "123.456.789-09", IsActive: true, PersonType: "F", Contacts: umEmail})
 	exigeErroNoCampo(t, err, "id")
 
-	atualizado, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana Paula", DocumentNumber: "11111111111", IsActive: false, Notes: "inativa"})
+	atualizado, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana Paula", DocumentNumber: "52998224725", IsActive: false, Notes: "inativa", PersonType: "F", Contacts: umEmail})
 	if err != nil {
 		t.Fatalf("atualizar: %v", err)
 	}
@@ -87,7 +90,7 @@ func TestCliente_Atualizacao(t *testing.T) {
 
 func TestCliente_Exclusao(t *testing.T) {
 	s := NewCustomerService(newTestUow(t))
-	c := novoCliente(t, s, "Ana", "111.111.111-11")
+	c := novoCliente(t, s, "Ana", "529.982.247-25")
 
 	if err := s.DeleteCustomer(c.ID); err != nil {
 		t.Fatalf("excluir: %v", err)
@@ -102,13 +105,13 @@ func TestCliente_Exclusao(t *testing.T) {
 
 func TestCliente_BuscaFiltradaPaginadaEOrdenada(t *testing.T) {
 	s := NewCustomerService(newTestUow(t))
-	novoCliente(t, s, "Carlos", "333.333.333-33")
-	novoCliente(t, s, "Alice", "111.111.111-11")
-	juridica, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Beatriz", PersonType: "J", DocumentNumber: "11222333000181", CompanyName: "Beatriz Móveis"}, 1)
+	novoCliente(t, s, "Carlos", "123.456.789-09")
+	novoCliente(t, s, "Alice", "529.982.247-25")
+	juridica, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Beatriz", PersonType: "J", DocumentNumber: "11222333000181", CompanyName: "Beatriz Móveis", Contacts: umEmail}, 1)
 	if err != nil {
 		t.Fatalf("criar PJ: %v", err)
 	}
-	if _, err := s.UpdateCustomer(juridica.ID, domain.UpdateCustomerRequest{FirstName: "Beatriz", DocumentNumber: "11222333000181", CompanyName: "Beatriz Móveis", IsActive: false}); err != nil {
+	if _, err := s.UpdateCustomer(juridica.ID, domain.UpdateCustomerRequest{FirstName: "Beatriz", DocumentNumber: "11222333000181", CompanyName: "Beatriz Móveis", IsActive: false, PersonType: "J", Contacts: umEmail}); err != nil {
 		t.Fatalf("inativar: %v", err)
 	}
 
@@ -182,11 +185,11 @@ func TestCliente_BuscaFiltradaPaginadaEOrdenada(t *testing.T) {
 // CFG-050: o documento de um cliente excluído volta a ficar livre (índice único parcial).
 func TestCliente_RecadastroDepoisDaExclusao(t *testing.T) {
 	s := NewCustomerService(newTestUow(t))
-	antigo := novoCliente(t, s, "Ana", "111.111.111-11")
+	antigo := novoCliente(t, s, "Ana", "529.982.247-25")
 	if err := s.DeleteCustomer(antigo.ID); err != nil {
 		t.Fatalf("excluir: %v", err)
 	}
-	novo, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Ana Nova", PersonType: "F", DocumentNumber: "111.111.111-11"}, 1)
+	novo, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Ana Nova", PersonType: "F", DocumentNumber: "529.982.247-25", Contacts: umEmail}, 1)
 	if err != nil {
 		t.Fatalf("recadastrar o documento de um cliente excluído: %v", err)
 	}

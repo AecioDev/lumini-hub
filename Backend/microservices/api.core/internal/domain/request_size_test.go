@@ -14,6 +14,8 @@ import (
 // entidade nova no api.core, acrescente-a aqui.
 func TestRequests_MaxAlinhadoAoTamanhoDaColuna(t *testing.T) {
 	testutil.AssertRequestMaxMatchesColumnSize(t, Customer{}, CreateCustomerRequest{}, UpdateCustomerRequest{})
+	testutil.AssertRequestMaxMatchesColumnSize(t, Contact{}, ContactRequest{})
+	testutil.AssertRequestMaxMatchesColumnSize(t, Address{}, AddressRequest{})
 	testutil.AssertRequestMaxMatchesColumnSize(t, Supplier{}, CreateSupplierRequest{}, UpdateSupplierRequest{})
 	testutil.AssertRequestMaxMatchesColumnSize(t, Company{}, CreateCompanyRequest{}, UpdateCompanyRequest{})
 	testutil.AssertRequestMaxMatchesColumnSize(t, CompanyFiscalConfig{}, CreateCompanyFiscalConfigRequest{}, UpdateCompanyFiscalConfigRequest{})
@@ -27,7 +29,7 @@ func TestRequests_ExcessoDeTamanhoEhRecusadoAntesDoBanco(t *testing.T) {
 	longText := func(n int) string { return strings.Repeat("ã", n) }
 
 	validCustomer := func() CreateCustomerRequest {
-		return CreateCustomerRequest{FirstName: "Ana", PersonType: "F", DocumentNumber: "52998224725"}
+		return CreateCustomerRequest{FirstName: "Ana", PersonType: "F", DocumentNumber: "52998224725", Contacts: []ContactRequest{{Type: ContactTypeEmail, Contact: "a@b.com"}}}
 	}
 	validSupplier := func() CreateSupplierRequest {
 		return CreateSupplierRequest{FirstName: "Ana", PersonType: "F", DocumentNumber: "52998224725", IsActive: true}
@@ -79,5 +81,39 @@ func TestRequests_ExcessoDeTamanhoEhRecusadoAntesDoBanco(t *testing.T) {
 				t.Errorf("%s %s com %d caracteres deveria ser recusado", name, fc.name, fc.max+1)
 			}
 		}
+	}
+}
+
+// O PUT que desativa um cliente precisa passar pelo bind: com binding "required" no is_active, o
+// validador recusava o false. As listas também são conferidas item a item.
+func TestUpdateCustomerRequest_Bind(t *testing.T) {
+	base := `"first_name":"Ana","person_type":"F"`
+	contacts := `"contacts":[{"type":"EMAIL","contact":"a@b.com"}]`
+	cases := []struct {
+		name string
+		body string
+		ok   bool
+	}{
+		{"is_active false", `{` + base + `,"is_active":false,` + contacts + `}`, true},
+		{"sem documento", `{` + base + `,"document_number":"",` + contacts + `}`, true},
+		{"sem contacts", `{` + base + `,"is_active":true}`, false},
+		{"person_type desconhecido", `{"first_name":"Ana","person_type":"X",` + contacts + `}`, false},
+		{"sem person_type", `{"first_name":"Ana",` + contacts + `}`, false},
+		{"contato longo demais", `{` + base + `,"contacts":[{"type":"EMAIL","contact":"` + strings.Repeat("a", 101) + `"}]}`, false},
+		{"rua longa demais", `{` + base + `,` + contacts + `,"addresses":[{"street":"` + strings.Repeat("a", 151) + `"}]}`, false},
+	}
+	for _, tc := range cases {
+		var req UpdateCustomerRequest
+		if err := binding.JSON.BindBody([]byte(tc.body), &req); (err == nil) != tc.ok {
+			t.Errorf("%s: erro = %v, quer aceito = %v", tc.name, err, tc.ok)
+		}
+	}
+
+	// ausente e lista vazia precisam chegar diferentes ao service
+	var absent, empty UpdateCustomerRequest
+	_ = binding.JSON.BindBody([]byte(`{`+base+`,`+contacts+`}`), &absent)
+	_ = binding.JSON.BindBody([]byte(`{`+base+`,`+contacts+`,"addresses":[]}`), &empty)
+	if absent.Addresses != nil || empty.Addresses == nil {
+		t.Errorf("addresses ausente = %#v (quer nil), vazia = %#v (quer lista vazia)", absent.Addresses, empty.Addresses)
 	}
 }
