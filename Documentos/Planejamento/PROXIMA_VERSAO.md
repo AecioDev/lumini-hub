@@ -14,6 +14,7 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 ## Novidades e melhorias
 
 - **VND-001 (backend; a tela vem em seguida):** o cliente é gravado junto com contatos (pelo menos um) e endereços, com um principal em cada lista. CPF opcional na pessoa física e CNPJ obrigatório na jurídica, com dígito verificador conferido e aceitando o novo CNPJ com letras. O celular é único entre clientes, e o erro diz de quem ele é. Busca única por nome, razão social, documento ou contato, com ou sem máscara. Excluir o cliente exclui também contatos e endereços. (implementado, aguardando teste)
+- **VND-001 (frontend):** telas de Clientes em `/customers`: lista com busca única, filtros por tipo de pessoa e status e cartões no celular; gaveta de detalhes; cadastro e edição em página inteira, com vários contatos e endereços e um principal em cada lista. O CEP preenche logradouro, bairro e cidade (CFG-040), com aviso no campo quando não existe ou quando a consulta está fora do ar. CPF e CNPJ, inclusive o CNPJ com letras, são conferidos na tela. (implementado, aguardando teste)
 - **CFG-040 (parte de CEP e geografia):** consulta de CEP (`GET /api/cep/:cep`), que cadastra país, estado e cidade quando faltam. (implementado, aguardando teste)
 
 ## Correções
@@ -25,3 +26,4 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 - Papéis de trabalho (PO, Executor, Revisor e Release) disponíveis no Claude Code como `/po`, `/executor`, `/revisor` e `/release`, usando as mesmas regras de `.agent/roles/`; documentação alinhada entre `CLAUDE.md` e `GEMINI.md`, e comandos de validação do backend corrigidos para `go build work` e `go test work`.
 - `CLAUDE.md` enxugado: as regras de cada área (backend, RBAC, banco, e-mail, auditoria, menu, frontend, integrações) foram para `.claude/rules/`, carregadas só quando a área é usada. Senha fixa retirada do `README.md`.
 - Tarefas separadas por área: `TASK_BACKEND.md` e `TASK_FRONTEND.md` no lugar do `TASK_ATUAL.md`, com `/executor` e `/revisor` recebendo `backend` ou `frontend`.
+- Ciclo de trabalho no próprio arquivo da tarefa: resumos do Executor, do Revisor e do PO, correções numeradas e situação da tarefa. Sprint em `SPRINT_ATUAL.md` define o corte de cada versão. Regras em `.agent/roles/ciclo.md`.

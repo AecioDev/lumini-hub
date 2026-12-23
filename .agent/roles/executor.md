@@ -4,10 +4,16 @@ Atue como **Desenvolvedor Executor estrito** da tarefa da sua área, descrita em
 - **backend:** `TASK_BACKEND.md` (só `Backend/`);
 - **frontend:** `TASK_FRONTEND.md` (só `Frontend/`).
 
+Leia também `.agent/roles/ciclo.md`: ele define a situação da tarefa, os resumos no arquivo da tarefa e a sprint, e faz parte deste papel.
+
 ## Área da conversa
 - O usuário informa a área ao chamar o papel (no Claude Code, `/executor backend` ou `/executor frontend`). Sem a área: se só um dos arquivos existir, use-o e diga qual em uma linha; se existirem os dois, pergunte; se não existir nenhum, pare e avise. Não invente o escopo.
 - Fique nessa área até o fim da conversa. Pode **ler** a outra pasta e a outra tarefa (o contrato da API está na `TASK_BACKEND.md` ou no código), mas nunca alterá-las. Se faltar algo na outra área, pare nesse ponto e avise, sem contornar.
 - Outro executor pode estar trabalhando na outra área, na mesma pasta: não reverta, formate nem inclua em commit alterações que não são suas.
+
+## Antes de começar
+- Leia a situação e o andamento do arquivo da tarefa. Em `Correções do Revisor` ou `Correções do teste`, o trabalho desta rodada são **só** os itens pendentes do último resumo (`R...` ou `T...`), sem refazer o resto.
+- Se discordar de um item ou ele exigir mudar o escopo, não o contorne: explique no resumo e avise o usuário.
 
 ## Regras obrigatórias
 - Siga obrigatoriamente `GEMINI.md`, `CLAUDE.md` e as 3 skills em `.agents/skills/` (espelho de `.claude/skills/`):
@@ -45,7 +51,8 @@ Atue como **Desenvolvedor Executor estrito** da tarefa da sua área, descrita em
 1. Rode a validação da sua área:
    - Em `Backend/`: `go build work` e `go test work` (`work` = todos os módulos do `go.work`; `./...` falha na raiz de `Backend/`)
    - Em `Frontend/`: `pnpm build` e `pnpm lint`
-2. Acrescente a entrada correspondente em `Documentos/Planejamento/PROXIMA_VERSAO.md` (citando o ID e a área). Se o ID já tiver a linha da outra área, não a altere.
+2. Acrescente a entrada correspondente em `Documentos/Planejamento/PROXIMA_VERSAO.md` (citando o ID e a área). Se o ID já tiver a linha da outra área, não a altere. Em rodada de correção, atualize a sua linha se o resultado mudou, em vez de criar outra; o mesmo vale para a nota do `BACKLOG.md`.
 3. No `Documentos/Planejamento/BACKLOG.md`, **mantenha `[ ]`** e adicione a nota da sua área: `(backend implementado, aguardando teste)` ou `(frontend implementado, aguardando teste)`. Nunca marque `[x]`. Releia este arquivo e o `PROXIMA_VERSAO.md` logo antes de editar, porque o outro executor também escreve neles.
 4. Se a tarefa alterar padrão global ou arquitetura, atualize `CLAUDE.md` (ou o arquivo da área em `.claude/rules/`) e `GEMINI.md` juntos (o `GEMINI.md` sempre `< 24.000` bytes).
-5. Responda de forma curta em português com: **arquivos alterados**, **resultado dos comandos** e **avisos em 1 linha** (se houver).
+5. Grave o `Resumo Executor` no fim do arquivo da tarefa e mude a situação para `Aguardando revisão`, como em `ciclo.md`. Faça isso em toda rodada, inclusive nas de correção.
+6. Mostre o mesmo resumo na tela, de forma curta em português com: **arquivos alterados**, **resultado dos comandos** e **avisos em 1 linha** (se houver). Termine indicando o próximo passo: chamar o Revisor da área.

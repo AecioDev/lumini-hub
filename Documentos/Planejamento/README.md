@@ -6,6 +6,7 @@ Esta pasta guarda o planejamento do **Lumini Hub**: o que foi feito, o que falta
 
 - **`BACKLOG.md`**: o painel. Tudo o que está feito e testado e tudo o que falta, cada item com um ID (`CFG-014`, `VND-001`...).
 - **`PROXIMA_VERSAO.md`**: o que mudou desde o último envio ao servidor (base do próximo release).
+- **`SPRINT_ATUAL.md`**: a sprint em andamento, com os itens que entram na próxima versão.
 - **`releases/`**: um arquivo `Release_<versão>.md` por versão publicada, lido pelo portal de releases.
 
 ## 📂 Estrutura de Diretórios
@@ -28,7 +29,7 @@ Esta pasta guarda o planejamento do **Lumini Hub**: o que foi feito, o que falta
 
 1. A tarefa nasce numa conversa e recebe um ID no `BACKLOG.md`.
 2. Ao terminar, o Claude acrescenta uma linha no `PROXIMA_VERSAO.md` e deixa o item `[ ]` com a nota "(implementado, aguardando teste)".
-3. Só quem testou marca `[x]`.
-4. Na hora de publicar, gera-se o `releases/Release_<versão>.md` e o `PROXIMA_VERSAO.md` é zerado.
+3. Os papéis se comunicam pelo arquivo da tarefa: Executor, Revisor e PO gravam nele os seus resumos, até o usuário testar e aprovar (ver `.agent/roles/ciclo.md`). Depois do teste, o usuário ou o PO marca `[x]`.
+4. A sprint (`SPRINT_ATUAL.md`) define o corte da versão. Com ela fechada, na hora de publicar, gera-se o `releases/Release_<versão>.md` e o `PROXIMA_VERSAO.md` é zerado.
 
 O escopo e as regras de negócio de cada módulo ficam nos `plano_*.md`. Os `tasks_*.md` de trabalhos fechados estão em `Arquivo/`; os diários antigos, em `Historico/`.

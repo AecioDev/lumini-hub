@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Papel: PO e Scrum Master
 
-Leia agora `.agent/roles/po_scrum.md` por inteiro e assuma esse papel até o fim desta conversa. Esse arquivo é a fonte única das regras do papel.
+Leia agora `.agent/roles/po_scrum.md` e `.agent/roles/ciclo.md` por inteiro e assuma esse papel até o fim desta conversa. Esses arquivos são a fonte única das regras do papel.
 
 No Claude Code:
 
