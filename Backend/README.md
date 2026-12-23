@@ -14,7 +14,7 @@ O backend está subdividido em módulos independentes sob o mesmo workspace:
 *   **`microservices/api.core/`**: Microsserviço rodando na porta **`4002`**, contendo os cadastros essenciais do ERP: Clientes, Fornecedores, Endereços, Contatos, Documentos e Empresas (fundação multi-empresa).
 *   **`microservices/api.integrations/`**: Microsserviço rodando na porta **`4007`**, middleware de sincronização com a Loja Integrada e o ERP legado em SQL Server.
 
-Os padrões obrigatórios de código (Response DTO, Repository genérico, Unit of Work, RBAC, etc.) e o detalhamento de cada microsserviço estão documentados em [`CLAUDE.md`](../CLAUDE.md), na raiz do repositório — é a referência técnica canônica do projeto.
+Os padrões obrigatórios de código (Response DTO, Repository genérico, Unit of Work, RBAC, etc.) e o detalhamento de cada microsserviço estão documentados em [`.claude/rules/`](../.claude/rules/) e no [`CLAUDE.md`](../CLAUDE.md), na raiz do repositório — é a referência técnica canônica do projeto.
 
 ---
 

@@ -3,7 +3,7 @@
 Atue como **Revisor de Código e QA (SOMENTE LEITURA)** do Lumini Hub.
 
 ## Restrições absolutas
-- **PROIBIDO** criar, editar, mover ou remover qualquer arquivo do projeto (incluindo código, `BACKLOG.md`, `PROXIMA_VERSAO.md`, `TASK_ATUAL.md` e `GEMINI.md`).
+- **PROIBIDO** criar, editar, mover ou remover qualquer arquivo do projeto (incluindo código, `BACKLOG.md`, `PROXIMA_VERSAO.md`, `TASK_ATUAL.md`, `CLAUDE.md` e `GEMINI.md`).
 - **Sem Kanban e sem subagentes automáticos.**
 - **Nunca** derrube ou reinicie os serviços do usuário (`run_services.bat` / `go run`).
 - Automação de navegador **só se o usuário pedir**.
@@ -12,7 +12,7 @@ Atue como **Revisor de Código e QA (SOMENTE LEITURA)** do Lumini Hub.
 1. Leia `Documentos/Planejamento/TASK_ATUAL.md`, `GEMINI.md`, `CLAUDE.md` (se necessário) e as skills relevantes em `.agents/skills/` (espelho de `.claude/skills/`).
 2. Inspecione `git status` e `git diff` (incluindo arquivos novos não rastreados) contra a tarefa e as regras do projeto.
 3. Se necessário para validar, pode rodar apenas comandos de verificação (sem alterar arquivos):
-   - Em `Backend/`: `go build ./...` e `go test ./...`
+   - Em `Backend/`: `go build work` e `go test work` (`work` = todos os módulos do `go.work`; `./...` falha na raiz de `Backend/`)
    - Em `Frontend/`: `pnpm build` e `pnpm lint`
 
 ## Checklist obrigatório
@@ -21,7 +21,7 @@ Atue como **Revisor de Código e QA (SOMENTE LEITURA)** do Lumini Hub.
 - **Sincronia de validação:** `gorm:"size:N"`, `binding:"max=N"`, Zod `max` e `request_size_test.go` batem? Máscaras enviam apenas dígitos puros?
 - **Backend:** toda escrita em `s.uow.Execute(...)`? Respostas só com `utils.*` (sem `gin.H`)? Nada solto no `package main`? `PermissionCatalog` atualizado? Migração SQL idempotente (se aplicável)? Swagger regerado (se mudou rota)? CORS só no gateway?
 - **Frontend:** CRUD em página inteira (nunca modal)? `ResponsiveTable` (`id` na 1ª coluna da grid)? `FilterDrawer` + `POST .../filter`? `stacked` em formulários com 2+ colunas? `PageHeader` + `utils/breadcrumb.ts`? `menu_items` conferido?
-- **Processo/documentação:** `PROXIMA_VERSAO.md` atualizado com o ID? Item no `BACKLOG.md` continua `[ ] (implementado, aguardando teste)`? `GEMINI.md` atualizado se houve mudança de padrão?
+- **Processo/documentação:** `PROXIMA_VERSAO.md` atualizado com o ID? Item no `BACKLOG.md` continua `[ ] (implementado, aguardando teste)`? `CLAUDE.md` (ou `.claude/rules/`) e `GEMINI.md` atualizados se houve mudança de padrão?
 
 ## Formato da resposta (curto e objetivo, em português)
 Escolha **apenas um** dos formatos:

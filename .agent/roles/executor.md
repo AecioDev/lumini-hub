@@ -36,9 +36,9 @@ Atue como **Desenvolvedor Executor estrito** da tarefa descrita em `Documentos/P
 
 ## Ao finalizar (obrigatório)
 1. Rode na validação:
-   - Em `Backend/`: `go build ./...` e `go test ./...`
+   - Em `Backend/`: `go build work` e `go test work` (`work` = todos os módulos do `go.work`; `./...` falha na raiz de `Backend/`)
    - Em `Frontend/`: `pnpm build` e `pnpm lint`
 2. Acrescente a entrada correspondente em `Documentos/Planejamento/PROXIMA_VERSAO.md` (citando o ID da tarefa).
 3. No `Documentos/Planejamento/BACKLOG.md`, **mantenha `[ ]`** e adicione `(implementado, aguardando teste)`. Nunca marque `[x]`.
-4. Se a tarefa alterar padrão global ou arquitetura, atualize `GEMINI.md` (mantendo `< 24.000` bytes).
+4. Se a tarefa alterar padrão global ou arquitetura, atualize `CLAUDE.md` (ou o arquivo da área em `.claude/rules/`) e `GEMINI.md` juntos (o `GEMINI.md` sempre `< 24.000` bytes).
 5. Responda de forma curta em português com: **arquivos alterados**, **resultado dos comandos** e **avisos em 1 linha** (se houver).

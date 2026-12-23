@@ -17,7 +17,7 @@ O backend do Lumini Hub é estruturado como um **Go Workspace (`go.work`)** que 
 2.  **`microservices/api.gateway/`** (porta `4000`): ponto de entrada com proxy reverso e gerenciador de CORS.
 3.  **`microservices/api.auth/`** (porta `4001`): microsserviço de usuários, perfis e permissões (RBAC).
 4.  **`microservices/api.core/`** (porta `4002`): microsserviço de clientes, fornecedores, endereços, contatos e empresas (base multiempresa).
-5.  **`microservices/api.integrations/`** (porta `4007`): integrações do sistema com serviços externos (hoje, a Loja Integrada). **Pausado desde 2026-10-01**: a Fase 1 (configuração, acompanhamento de sync-log/webhook-event, proxy no gateway) está no código e não evolui; a Fase 2 (cliente da Loja Integrada e processamento dos webhooks) não foi feita. Veja a seção dedicada do `CLAUDE.md`.
+5.  **`microservices/api.integrations/`** (porta `4007`): integrações do sistema com serviços externos (hoje, a Loja Integrada). **Pausado desde 2026-10-01**: a Fase 1 (configuração, acompanhamento de sync-log/webhook-event, proxy no gateway) está no código e não evolui; a Fase 2 (cliente da Loja Integrada e processamento dos webhooks) não foi feita. Veja `.claude/rules/integracoes.md`.
 
 Para subir todos os microsserviços do backend em paralelo, localmente:
 ```powershell

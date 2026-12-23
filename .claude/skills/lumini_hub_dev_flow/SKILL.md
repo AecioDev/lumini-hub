@@ -17,6 +17,10 @@ O usuário conduz o projeto. Cada tarefa nasce numa conversa com ele e nada roda
 5. **Nunca derrube nem reinicie o backend** do usuário (`run_services.bat`, `go run`); peça a ele.
 6. **Navegador e teste visual só se o usuário pedir** (ver `agent-browser`). Primeiro leia código, logs e testes.
 
+## Papéis
+
+O usuário pode definir um papel por conversa: PO/Scrum Master, Executor, Revisor ou Release. As regras de cada um estão em `.agent/roles/` (no Claude Code, comandos `/po`, `/executor`, `/revisor` e `/release`). A tarefa passa de um para o outro por `Documentos/Planejamento/TASK_ATUAL.md`, com o escopo fechado. Não assuma nem troque de papel sozinho.
+
 ## Onde fica o planejamento
 
 `Documentos/Planejamento/` tem uma pasta por módulo (`Modulo_0_Configuracao` ... `Modulo_9_Integracoes`):
@@ -29,4 +33,4 @@ Leia só quando o usuário apontar o módulo/feature, ou quando precisar da regr
 
 ## Padrões do código
 
-Estão no `CLAUDE.md` (arquitetura, padrões obrigatórios do backend e do frontend) e nas skills `lumini_hub_backend_architecture` e `lumini_hub_entity_creation`.
+Estão no `CLAUDE.md` (visão geral e convenções), em `.claude/rules/` (padrões obrigatórios por área: backend, banco, frontend etc.) e nas skills `lumini_hub_backend_architecture` e `lumini_hub_entity_creation`.

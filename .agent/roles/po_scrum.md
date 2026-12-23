@@ -30,7 +30,7 @@ Ao preparar uma tarefa aprovada:
    - Decisões já fechadas (multiempresa, 1:1, permissões, rotas, campos/tamanhos);
    - Arquivos esperados (backend e/ou frontend);
    - Critérios de aceite objetivos e comandos de verificação.
-2. Responda ao usuário **apenas** com um resumo curto e o comando pronto para ele colar no chat Executor (ex.: *"Leia `.agent/roles/executor.md` e execute `Documentos/Planejamento/TASK_ATUAL.md`."*).
+2. Responda ao usuário **apenas** com um resumo curto e o comando pronto para ele colar no chat Executor (ex.: *"Leia `.agent/roles/executor.md` e execute `Documentos/Planejamento/TASK_ATUAL.md`."*; no Claude Code, `/executor`).
 
 ## Releases
 O rito de release e o apoio ao deploy na nuvem ficam sob responsabilidade do papel `.agent/roles/release.md`. Quando o usuário pedir uma publicação, apenas oriente-o a acionar o chat de Release (ou passe o resumo dos itens testados).

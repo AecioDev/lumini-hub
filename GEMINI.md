@@ -1,6 +1,6 @@
 # GEMINI.md — Regras do Lumini Hub (Antigravity)
 
-> **Manutenção deste arquivo (regra obrigatória):** sempre que houver mudança em arquitetura, convenções, comandos, regras de negócio globais, schema/versionamento ou fluxo de trabalho, atualize este `GEMINI.md` na mesma passada (mantendo-o alinhado com o `CLAUDE.md`). Mantenha-o **estritamente abaixo de 24.000 bytes** (limite por arquivo de regra do Antigravity). Detalhes históricos extensos continuam no `CLAUDE.md`.
+> **Manutenção deste arquivo (regra obrigatória):** sempre que houver mudança em arquitetura, convenções, comandos, regras de negócio globais, schema/versionamento ou fluxo de trabalho, atualize este `GEMINI.md` na mesma passada (mantendo-o alinhado com o `CLAUDE.md`). Mantenha-o **estritamente abaixo de 24.000 bytes** (limite por arquivo de regra do Antigravity). Detalhes extensos ficam no `CLAUDE.md` e, por área, em `.claude/rules/*.md`.
 
 ## Visão geral
 
@@ -15,8 +15,8 @@ Comunicação e documentação sempre em **português**.
 ### Backend (`Backend/`)
 ```powershell
 .\run_services.bat   # sobe api.gateway (4000), api.auth (4001), api.core (4002), api.integrations (4007)
-go build ./...       # compila todos os módulos do Go Workspace
-go test ./...        # roda testes (testes Postgres pulam se TEST_DATABASE_URL não estiver definida)
+go build work        # compila todos os módulos do Go Workspace
+go test work         # roda testes (testes Postgres pulam se TEST_DATABASE_URL não estiver definida)
 ```
 - Cada serviço sobe com `go run main.go`, que compila **apenas o `main.go`**: tudo o que ele usa deve estar nele ou em pacote importado, **nunca** em outro arquivo solto do `package main` (protegido em `api.auth` por `TestMainCompilaSozinho`).
 - **Swagger** (rodar em `Backend/microservices/api.gateway/` após criar/alterar handlers):
@@ -123,6 +123,6 @@ Serviços compartilham o mesmo Postgres físico por enquanto, mas **nunca fazem 
   - Não edite `tasks_*.md` (arquivados ou `tasks_integrations.md`) nem escreva `Historico/log_*.md` sem pedido explícito. Nunca leia arquivos inteiros de `Arquivo/` (pesquise o trecho).
 - **Releases:** quando solicitado, leia `PROXIMA_VERSAO.md`, atualize `dbversion.go` (`AppVersion` sempre, `Required` se mudou banco), gere `releases/Release_<versão>.md` mantendo exatamente a estrutura de `releases/Release_2026.2.2.0.md` (7 seções + legenda `✅`/`⚠️`/`⏳`, refletindo só o que foi realmente testado; **nunca** incluir IP, servidor, usuários/dados de teste ou valores de senhas/segredos) e zere `PROXIMA_VERSAO.md`.
 - **Branches:** `develop` = homologação (VM de testes); `master` = produção (**nunca** faça merge na `master` por conta própria; hotfix sai da `master` e volta para a `develop`).
-- **4 papéis de trabalho (`.agent/roles/`):** `po_scrum.md` (PO/Scrum Master), `executor.md` (Executor estrito), `revisor.md` (Revisor/QA somente leitura) e `release.md` (Release Manager & DevOps).
+- **4 papéis de trabalho (`.agent/roles/`):** `po_scrum.md` (PO/Scrum Master), `executor.md` (Executor estrito), `revisor.md` (Revisor/QA somente leitura) e `release.md` (Release Manager & DevOps). No Claude Code, os mesmos papéis são os comandos `/po`, `/executor`, `/revisor` e `/release`, que só apontam para esses arquivos.
 - **Skills:** `.agents/skills/` (espelhando `.claude/skills/`): `lumini_hub_dev_flow`, `lumini_hub_backend_architecture`, `lumini_hub_entity_creation`, `agent-browser`.
-- **Referência estendida:** `CLAUDE.md` (na raiz do repositório).
+- **Referência estendida:** `CLAUDE.md` (na raiz do repositório) e `.claude/rules/` (um arquivo por área: `backend`, `rbac-sessao`, `banco`, `email`, `auditoria`, `menu`, `frontend`, `integracoes`).

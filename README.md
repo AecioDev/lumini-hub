@@ -18,7 +18,10 @@ lumini-hub/
 │   ├── Planejamento/      # Rastreador de tarefas por módulo (fonte da verdade do que falta fazer)
 │   ├── exemplos/          # Trechos de código do ERP legado usados como referência de integração
 │   └── Imagens/           # Identidade visual
-├── .claude/skills/        # Skills carregadas automaticamente pelo Claude Code (regras de arquitetura e fluxo)
+├── .claude/skills/        # Skills do Claude Code (arquitetura, fluxo e comandos /po, /executor, /revisor, /release)
+├── .claude/rules/         # Regras do projeto por área (backend, banco, frontend...), complementam o CLAUDE.md
+├── .agent/roles/          # Regras de cada papel de trabalho (Claude Code e Antigravity)
+├── .agents/skills/        # Cópia das skills para o Antigravity
 └── README.md               # Este arquivo
 ```
 
@@ -71,7 +74,7 @@ pnpm dev
 Após iniciar os servidores, abra o seu navegador e acesse: **[http://localhost:3000](http://localhost:3000)**
 
 - **Usuário:** `admin`
-- **Senha:** `987321`
+- **Senha:** a que você definiu em `BOOTSTRAP_ADMIN_PASSWORD` (8 a 72 caracteres) no `Backend/.env` antes do primeiro boot com o banco vazio. Remova a variável depois; sem ela, um banco novo sobe sem nenhum usuário.
 
 ---
 

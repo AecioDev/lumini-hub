@@ -77,7 +77,7 @@ Crie o arquivo de rotas em `internal/routes/<entity>_routes.go`.
 *   Registre os endpoints no grupo do roteador Gin, aplicando os middlewares de Auth ou de permissão que forem necessários.
 
 ### Passo 8: Integração no servidor
-Ligue o repository, o validator, o service, o handler e o registro de rotas no código de inicialização do próprio microsserviço (hoje o `main.go`: nem o `api.core` nem o `api.auth` têm ainda um pacote `internal/server/` separado, apesar de o `CLAUDE.md` citá-lo como convenção; confira o microsserviço atual antes de presumir que o arquivo existe).
+Ligue o repository, o validator, o service, o handler e o registro de rotas no código de inicialização do próprio microsserviço (hoje o `main.go`: nem o `api.core` nem o `api.auth` têm ainda um pacote `internal/server/` separado, apesar de o `.claude/rules/backend.md` citá-lo como convenção; confira o microsserviço atual antes de presumir que o arquivo existe).
 
 ### Passo 9: Migrações automáticas do banco
 Adicione a nova struct à chamada `AutoMigrate(...)` do `main.go` do microsserviço (por exemplo, `api.core/main.go` para a entidade `Company`; no `api.auth` é o `prepareDatabase` do `main.go`), na ordem de dependência das chaves estrangeiras. Ela só roda quando `DB_AUTO_MIGRATE` está ligada. Não existe um arquivo `migrate.go` dedicado no `api.core` nem no `api.auth`.
@@ -86,7 +86,7 @@ Adicione a nova struct à chamada `AutoMigrate(...)` do `main.go` do microsservi
 Adicione dados padrão de seed (menu, configuração do sistema) pelo pacote `internal/seeder/` do microsserviço, se ele tiver um (o `api.auth` tem, por exemplo o `menu_item_seeder.go`; o `api.core` ainda não: siga o mesmo padrão de um pacote por microsserviço se você for a primeira entidade ali que precisa de dados de seed). O seed precisa ser idempotente e rodar sob a mesma flag `DB_AUTO_MIGRATE`. As permissões **não** entram aqui: ficam no catálogo do Passo 11.
 
 ### Passo 11: Segurança e permissões RBAC
-Registre as permissões da nova entidade (`<entity>.view`, `<entity>.create`, `<entity>.edit`, `<entity>.delete`) no `PermissionCatalog` (`Backend/microservices/api.auth/seed/permission_catalog.go`), com uma descrição em português completa e o módulo a que pertencem (por exemplo "Criar fornecedores", módulo "Compras"). O próximo boot do `api.auth` as cria e as vincula ao perfil `ADMIN` automaticamente (tudo que não for do módulo `Develop`), sem tocar em vínculos que já existem. Toda permissão que uma rota exige com `RequirePermission("...")` precisa estar no catálogo. Atualize os pisos do teste de âncora (`catalog_test.go`) e o texto do `CLAUDE.md` se as contagens mudarem.
+Registre as permissões da nova entidade (`<entity>.view`, `<entity>.create`, `<entity>.edit`, `<entity>.delete`) no `PermissionCatalog` (`Backend/microservices/api.auth/seed/permission_catalog.go`), com uma descrição em português completa e o módulo a que pertencem (por exemplo "Criar fornecedores", módulo "Compras"). O próximo boot do `api.auth` as cria e as vincula ao perfil `ADMIN` automaticamente (tudo que não for do módulo `Develop`), sem tocar em vínculos que já existem. Toda permissão que uma rota exige com `RequirePermission("...")` precisa estar no catálogo. Atualize os pisos do teste de âncora (`catalog_test.go`) e o texto do `.claude/rules/banco.md` se as contagens mudarem.
 
 ### Passo 12: Testes unitários (recomendado)
 Crie testes unitários/de integração em `internal/service/<entity>_service_test.go` ou `internal/validator/<entity>_validator_test.go` para testar a lógica de forma isolada.

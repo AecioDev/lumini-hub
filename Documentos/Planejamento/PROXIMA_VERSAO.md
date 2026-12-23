@@ -20,4 +20,5 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Interno (não afeta o servidor)
 
-(nenhuma)
+- Papéis de trabalho (PO, Executor, Revisor e Release) disponíveis no Claude Code como `/po`, `/executor`, `/revisor` e `/release`, usando as mesmas regras de `.agent/roles/`; documentação alinhada entre `CLAUDE.md` e `GEMINI.md`, e comandos de validação do backend corrigidos para `go build work` e `go test work`.
+- `CLAUDE.md` enxugado: as regras de cada área (backend, RBAC, banco, e-mail, auditoria, menu, frontend, integrações) foram para `.claude/rules/`, carregadas só quando a área é usada. Senha fixa retirada do `README.md`.
