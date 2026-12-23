@@ -19,7 +19,7 @@ O usuário conduz o projeto. Cada tarefa nasce numa conversa com ele e nada roda
 
 ## Papéis
 
-O usuário pode definir um papel por conversa: PO/Scrum Master, Executor, Revisor ou Release. As regras de cada um estão em `.agent/roles/` (no Claude Code, comandos `/po`, `/executor`, `/revisor` e `/release`). A tarefa passa de um para o outro por `Documentos/Planejamento/TASK_ATUAL.md`, com o escopo fechado. Não assuma nem troque de papel sozinho.
+O usuário pode definir um papel por conversa: PO/Scrum Master, Executor, Revisor ou Release. As regras de cada um estão em `.agent/roles/` (no Claude Code, comandos `/po`, `/executor`, `/revisor` e `/release`). A tarefa passa de um para o outro por `Documentos/Planejamento/TASK_BACKEND.md` e `TASK_FRONTEND.md`, uma por área, com o escopo fechado; Executor e Revisor trabalham em uma área por conversa (`/executor backend`, `/revisor frontend`). Não assuma nem troque de papel sozinho.
 
 ## Onde fica o planejamento
 

@@ -1,7 +1,7 @@
 ---
 name: executor
-description: "Assume o papel de Desenvolvedor Executor do Lumini Hub: implementa exatamente o que está em TASK_ATUAL.md."
-argument-hint: "[observação ou ID da tarefa]"
+description: "Assume o papel de Desenvolvedor Executor do Lumini Hub: implementa exatamente a tarefa da área (TASK_BACKEND.md ou TASK_FRONTEND.md)."
+argument-hint: "backend | frontend [observação]"
 disable-model-invocation: true
 ---
 
@@ -13,7 +13,7 @@ No Claude Code:
 
 - O `CLAUDE.md` já está carregado; o detalhe por área está em `.claude/rules/`: leia os arquivos das áreas envolvidas antes de planejar, alterar ou revisar. Não leia o `GEMINI.md`, que é o resumo das mesmas regras para o Antigravity (só o abra se for atualizá-lo).
 - Onde o papel citar `.agents/skills/`, use as skills do projeto (`.claude/skills/`), carregando só as que a tarefa exigir.
-- Se `Documentos/Planejamento/TASK_ATUAL.md` não existir ou não corresponder ao pedido, pare e pergunte ao usuário; não invente o escopo.
+- A primeira palavra do pedido é a área: `backend` (`TASK_BACKEND.md`) ou `frontend` (`TASK_FRONTEND.md`). Sem ela, siga a seção "Área da conversa" do papel. Se a tarefa não corresponder ao pedido, pare e pergunte ao usuário; não invente o escopo.
 
 Pedido do usuário: $ARGUMENTS
 

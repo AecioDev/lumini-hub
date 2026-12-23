@@ -119,7 +119,7 @@ Serviços compartilham o mesmo Postgres físico por enquanto, mas **nunca fazem 
 - **Controle em `Documentos/Planejamento/`:**
   - `BACKLOG.md`: IDs `PREFIXO-NNN` (sequencial por módulo, nunca reaproveitado). **Somente o usuário marca `[x]`** após testar; ao implementar, mantenha `[ ]` com `(implementado, aguardando teste)`.
   - `PROXIMA_VERSAO.md`: registro incremental desde o último release (acrescente uma linha ao terminar cada tarefa e mostre ao usuário).
-  - `TASK_ATUAL.md`: escopo fechado da tarefa em execução, usado na passagem PO → Executor → Revisor.
+  - `TASK_BACKEND.md` e `TASK_FRONTEND.md`: escopo fechado da tarefa em execução, um arquivo por área, usado na passagem PO → Executor → Revisor. Cada conversa de Executor ou Revisor cuida de uma área só e não altera a outra.
   - Não edite `tasks_*.md` (arquivados ou `tasks_integrations.md`) nem escreva `Historico/log_*.md` sem pedido explícito. Nunca leia arquivos inteiros de `Arquivo/` (pesquise o trecho).
 - **Releases:** quando solicitado, leia `PROXIMA_VERSAO.md`, atualize `dbversion.go` (`AppVersion` sempre, `Required` se mudou banco), gere `releases/Release_<versão>.md` mantendo exatamente a estrutura de `releases/Release_2026.2.2.0.md` (7 seções + legenda `✅`/`⚠️`/`⏳`, refletindo só o que foi realmente testado; **nunca** incluir IP, servidor, usuários/dados de teste ou valores de senhas/segredos) e zere `PROXIMA_VERSAO.md`.
 - **Branches:** `develop` = homologação (VM de testes); `master` = produção (**nunca** faça merge na `master` por conta própria; hotfix sai da `master` e volta para a `develop`).

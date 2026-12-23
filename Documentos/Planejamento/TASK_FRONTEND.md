@@ -1,9 +1,9 @@
-# Tarefa atual: Clientes, etapa 2 de 2 (tela)
+# Tarefa de frontend: tela de Clientes
 
-- **IDs:** VND-001 (etapa 2, frontend) e CFG-040 (uso da consulta de CEP na tela)
+- **IDs:** VND-001 (frontend) e CFG-040 (uso da consulta de CEP na tela)
 - **Escrita em:** 23/12/2026
 - **Áreas:** `.claude/rules/frontend.md`
-- **Depende de:** etapa 1 (backend), já implementada e revisada
+- **Depende de:** backend já implementado, revisado e commitado (`f12f81a`). Contrato da API: `Backend/microservices/api.core/internal/domain/` (`customer.go`, `contact.go`, `address.go`) e o Swagger
 
 ## Objetivo
 
@@ -104,4 +104,4 @@ pnpm lint
 
 Os critérios de uso são conferidos pelo usuário no navegador; o Executor informa o que não pôde verificar.
 
-Ao terminar: atualizar a linha do VND-001 no `PROXIMA_VERSAO.md` (as duas etapas) e as notas de VND-001 e CFG-040 no `BACKLOG.md` para `(implementado, aguardando teste)`, mantendo `[ ]`.
+Ao terminar: acrescentar a linha do VND-001 (frontend) no `PROXIMA_VERSAO.md` e a nota `(frontend implementado, aguardando teste)` em VND-001 e CFG-040 no `BACKLOG.md`, mantendo `[ ]`.
