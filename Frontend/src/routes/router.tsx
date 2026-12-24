@@ -9,6 +9,9 @@ import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "@/pages/auth/ResetPasswordPage";
 import { ChangePasswordPage } from "@/pages/auth/ChangePasswordPage";
 import { CrmDashboardPage } from "@/pages/dashboard/CrmDashboardPage";
+import { CustomersListPage } from "@/pages/customers/CustomersListPage";
+import { CreateCustomerPage } from "@/pages/customers/CreateCustomerPage";
+import { EditCustomerPage } from "@/pages/customers/EditCustomerPage";
 import { UsersListPage } from "@/pages/users/UsersListPage";
 import { CreateUserPage } from "@/pages/users/CreateUserPage";
 import { EditUserPage } from "@/pages/users/EditUserPage";
@@ -46,6 +49,24 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/dashboard" replace /> },
           { path: "dashboard", element: <CrmDashboardPage /> },
+          {
+            // Precisa bater com o href real semeado em menu_items (os dois itens "Clientes" -> /customers).
+            path: "customers",
+            children: [
+              {
+                element: <RequirePermission permission="customers.view" />,
+                children: [{ index: true, element: <CustomersListPage /> }],
+              },
+              {
+                element: <RequirePermission permission="customers.create" />,
+                children: [{ path: "create", element: <CreateCustomerPage /> }],
+              },
+              {
+                element: <RequirePermission permission="customers.edit" />,
+                children: [{ path: ":id/edit", element: <EditCustomerPage /> }],
+              },
+            ],
+          },
           {
             // Precisa bater com o href real semeado em menu_items ("Empresas" -> /settings/companies).
             path: "settings/companies",

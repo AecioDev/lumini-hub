@@ -1,7 +1,7 @@
 import { api } from "../common/api";
 import type { ApiResponse } from "@/types/common";
 import type {
-  ApiCustomer,
+  ApiCustomerDetail,
   ApiCustomerListPaginated,
   CreateCustomerRequest,
   CustomerFilterRequest,
@@ -31,21 +31,21 @@ export const customerService = {
     return data.data!;
   },
 
-  async getById(id: number): Promise<ApiCustomer> {
-    const { data } = await api.get<ApiResponse<ApiCustomer>>(`/customers/${id}`);
+  async getById(id: number): Promise<ApiCustomerDetail> {
+    const { data } = await api.get<ApiResponse<ApiCustomerDetail>>(`/customers/${id}`);
     return data.data!;
   },
 
-  async create(payload: CreateCustomerRequest): Promise<ApiCustomer> {
-    const { data } = await api.post<ApiResponse<ApiCustomer>>(
+  async create(payload: CreateCustomerRequest): Promise<ApiCustomerDetail> {
+    const { data } = await api.post<ApiResponse<ApiCustomerDetail>>(
       "/customers",
       payload
     );
     return data.data!;
   },
 
-  async update(id: number, payload: UpdateCustomerRequest): Promise<ApiCustomer> {
-    const { data } = await api.put<ApiResponse<ApiCustomer>>(
+  async update(id: number, payload: UpdateCustomerRequest): Promise<ApiCustomerDetail> {
+    const { data } = await api.put<ApiResponse<ApiCustomerDetail>>(
       `/customers/${id}`,
       payload
     );
