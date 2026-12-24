@@ -1,8 +1,8 @@
 # Tarefa de backend: cidades (lista e cadastro rápido) e formato dos nomes
 
 - **Sprint:** 1
-- **Situação:** Aguardando teste do usuário (rodada 1)
-- **IDs:** CFG-040 (cidades) e VND-001 (formato dos nomes)
+- **Situação:** Correções do teste (rodada 2)
+- **IDs:** CFG-040 (cidades), VND-001 (formato dos nomes) e, na rodada 2, CFG-061 (executáveis fixos do backend)
 - **Escrita em:** 23/12/2026
 - **Áreas:** `.claude/rules/backend.md` e `.claude/rules/banco.md`
 - **Depende de:** consulta de CEP, em commit (`f12f81a`). A tela é o ajuste T2.1 a T2.6 da `TASK_FRONTEND.md`, feito depois
@@ -156,3 +156,25 @@ Ao terminar: linhas do CFG-040 (cidades, backend) e do VND-001 (formato dos nome
   1. Cadastrar cliente físico em maiúsculas ("MARIA DA SILVA"): fica "Maria da Silva". Jurídico com "JBS COMERCIAL LTDA": fica igual.
   2. Cadastrar uma cidade à mão só com nome e UF e usá-la no endereço. Tentar a mesma sem acento: é escolhida a que já existe.
   3. Consultar um CEP dessa cidade: ela continua uma só na lista.
+
+### Resumo PO: rodada 1 (23/12/2026): CORREÇÕES DO TESTE (parcial, o usuário continua testando)
+- **Quando começar:** depois que o usuário encerrar o teste. Até lá, a situação continua `Aguardando teste do usuário`.
+- **T1.1** Na primeira subida depois da migração 0004, o `api.core` parou com `não existe a restrição "uni_city_ibge_code"` (SQLSTATE 42704), ao executar `ALTER TABLE "city" DROP CONSTRAINT` no `AutoMigrate` → a subida simultânea dos serviços não pode falhar.
+  - **Causa provável (lida no código, não reproduzida):** o `run_services.bat` abre o `api.auth` e o `api.core` ao mesmo tempo. O `AutoMigrate` do `api.core` leu a constraint antiga, a migração 0004 do `api.auth` a removeu em seguida, e o `api.core` tentou remover o que já não existia. O `pg_advisory_xact_lock` de `common/dbversion/migrations.go` só protege as migrações SQL, não o `AutoMigrate`. No servidor, `api-auth` e `api-core` também sobem juntos.
+  - **Esperado:** o `AutoMigrate` do `api.core` e as migrações SQL do `api.auth` nunca rodam ao mesmo tempo, em qualquer ordem de subida. Sugestão: uma função em `common/dbversion` que rode o `AutoMigrate` com a mesma trava. Conferir que não há deadlock com o `AutoMigrate` do `api.auth` e que o `api.core` continua subindo sozinho, em banco vazio e em banco existente.
+  - **Não** editar a 0004, que já foi aplicada.
+  - **Teste:** com a trava ocupada por outra conexão, o `AutoMigrate` espera; e, partindo da constraint antiga, as duas ordens terminam sem erro e com o índice parcial criado.
+- **T1.2** (CFG-061, pedido novo do usuário) `run_services.bat` usa `go run main.go`, que gera o executável numa pasta temporária diferente (`%TEMP%\go-build...`): sobram pastas, e o firewall do Windows pede e grava uma exceção nova para cada caminho → o script passa a compilar cada serviço sempre no mesmo arquivo e a rodar esse arquivo.
+  - **Destino:** `Backend/bin/` (já está no `.gitignore`), com nomes fixos: `api.auth.exe`, `api.core.exe`, `api.integrations.exe` e `api.gateway.exe`. Cada execução sobrescreve o anterior.
+  - **Ordem:** compilar os quatro primeiro e só abrir as janelas se todos compilarem. Se algum falhar, mostrar o erro e parar, sem subir uma versão antiga.
+  - **Serviço ainda aberto:** o Windows não deixa sobrescrever um executável em uso. O script avisa para fechar as janelas dos serviços e rodar de novo; ele **não** encerra processos sozinho.
+  - Continua com uma janela por serviço, com os mesmos títulos e portas, aberta mesmo se o serviço cair. O serviço roda a partir da própria pasta, como hoje, para achar o `Backend/.env`. O script funciona chamado de qualquer pasta.
+  - `go run main.go` continua funcionando para uso avulso, e o `TestMainCompilaSozinho` fica. Compilar pelo `main.go` (e não pela pasta) mantém a mesma regra.
+  - **Documentação:** `CLAUDE.md`, `GEMINI.md`, `Backend/README.md`, e os comentários de `api.auth/main.go` e `run_test.go` que dizem que o script usa `go run`.
+  - **Não apagar** os `.exe` soltos nas pastas dos serviços nem o `Backend/bin/main.exe`: são antigos e estão fora do git; só citar no resumo.
+  - **Verificação:** rodar só a parte de compilação e conferir os quatro arquivos; não subir nem derrubar os serviços do usuário. Registrar o CFG-061 em "Interno" no `PROXIMA_VERSAO.md`.
+
+### Resumo PO: rodada 1 (23/12/2026): CORREÇÕES DO TESTE (final)
+- **Teste encerrado pelo usuário em 23/12/2026.** Cidades e formato dos nomes testados e aprovados.
+- **Para a rodada 2, já liberada:** só T1.1 e T1.2, acima.
+- **T1.1:** subir os serviços de novo resolveu, o que é compatível com a causa descrita.

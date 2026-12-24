@@ -1,6 +1,6 @@
 # Tarefa de frontend: tela de Clientes
 
-- **Situação:** Aguardando teste do usuário (rodada 3)
+- **Situação:** Concluída (rodada 3)
 - **IDs:** VND-001 (frontend) e CFG-040 (uso da consulta de CEP na tela)
 - **Escrita em:** 23/12/2026
 - **Áreas:** `.claude/rules/frontend.md`
@@ -212,3 +212,8 @@ Ao terminar: acrescentar a linha do VND-001 (frontend) no `PROXIMA_VERSAO.md` e 
   7. Consultar um CEP dessa cidade: ela continua uma só na lista.
   8. Editar um cliente com endereço: a cidade aparece sem buscar. Trocar o CEP por um inexistente mantém o endereço, com o aviso.
   9. Conferir a largura do campo de cidade com o `+`, com a janela entre 992 e 1.250 px, e o modal da cidade no celular.
+
+### Resumo PO: rodada 3 (23/12/2026): CONCLUÍDA
+- Testada e aprovada pelo usuário em 23/12/2026, no computador.
+- **Fica para depois, por decisão do usuário:** conferir no celular a tela de Clientes e o modal da cidade, junto com o teste da tela de Fornecedores (COM-001).
+- **Pedido novo do teste:** o CEP não deve sobrescrever sozinho o que já foi preenchido. Virou o CFG-062, a fazer junto com a tela de Fornecedores, que usa o mesmo componente.
