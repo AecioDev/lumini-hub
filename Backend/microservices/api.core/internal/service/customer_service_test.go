@@ -54,13 +54,53 @@ func TestCliente_DocumentoDuplicadoComOuSemMascara(t *testing.T) {
 	}
 }
 
+// Na pessoa física o mínimo de 3 letras vale para o nome completo; na jurídica, para o nome fantasia.
 func TestCliente_NomeMuitoCurto(t *testing.T) {
 	s := NewCustomerService(newTestUow(t))
 
-	_, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Al", PersonType: "F", DocumentNumber: "52998224725", Contacts: umEmail}, 1)
-	exigeErroNoCampo(t, err, "first_name")
-	_, err = s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Alice", LastName: "Li", PersonType: "F", DocumentNumber: "52998224725", Contacts: umEmail}, 1)
-	exigeErroNoCampo(t, err, "last_name")
+	for _, req := range []domain.CreateCustomerRequest{
+		{FirstName: "Jó", PersonType: "F"}, // 3 bytes, mas 2 letras
+		{FirstName: "   ", LastName: "Silva", PersonType: "F"},
+		{FirstName: "   ", PersonType: "J", DocumentNumber: "11222333000181"},
+		{FirstName: "Al", LastName: "Comercial", PersonType: "J", DocumentNumber: "11222333000181"},
+	} {
+		req.Contacts = umEmail
+		_, err := s.CreateCustomer(req, 1)
+		exigeErroNoCampo(t, err, "first_name")
+	}
+
+	c, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Bo", LastName: "Li", PersonType: "F", Contacts: umEmail}, 1)
+	if err != nil || c.FirstName != "Bo" || c.LastName != "Li" {
+		t.Errorf("Bo Li deveria ser aceito: %+v, %v", c, err)
+	}
+}
+
+func TestCliente_FormatoDosNomes(t *testing.T) {
+	s := NewCustomerService(newTestUow(t))
+	contato := func(nome string) []domain.ContactRequest {
+		return []domain.ContactRequest{{Type: domain.ContactTypeEmail, Contact: "a@exemplo.com", Name: nome}}
+	}
+
+	c, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "MARIA", LastName: "DA  SILVA", PersonType: "F", Contacts: contato("JOÃO D'ÁVILA")}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FirstName != "Maria" || c.LastName != "da Silva" || (*c.Contacts)[0].Name != "João D'Ávila" {
+		t.Errorf("criado = %q %q, contato %q", c.FirstName, c.LastName, (*c.Contacts)[0].Name)
+	}
+	c, err = s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "ronald", LastName: "McDonald", PersonType: "F", Contacts: contato("joão paulo ii")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FirstName != "Ronald" || c.LastName != "McDonald" || (*c.Contacts)[0].Name != "João Paulo II" {
+		t.Errorf("editado = %q %q, contato %q", c.FirstName, c.LastName, (*c.Contacts)[0].Name)
+	}
+
+	// pessoa jurídica: só perde os espaços a mais
+	c, err = s.CreateCustomer(domain.CreateCustomerRequest{FirstName: " JBS ", CompanyName: "JBS  COMERCIAL LTDA ", PersonType: "J", DocumentNumber: "11222333000181", Contacts: umEmail}, 1)
+	if err != nil || c.FirstName != "JBS" || c.CompanyName != "JBS COMERCIAL LTDA" {
+		t.Errorf("jurídica = %+v, %v", c, err)
+	}
 }
 
 func TestCliente_Atualizacao(t *testing.T) {

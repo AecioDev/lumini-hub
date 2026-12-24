@@ -146,6 +146,15 @@ definitions:
       uf:
         type: string
     type: object
+  domain.ApiCityListPaginated:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/domain.ApiCity'
+        type: array
+      pagination:
+        $ref: '#/definitions/utils.ApiPagination'
+    type: object
   domain.ApiCompany:
     properties:
       cnpj:
@@ -646,7 +655,7 @@ definitions:
       deletedAt:
         $ref: '#/definitions/gorm.DeletedAt'
       ibge_code:
-        description: Código IBGE da cidade
+        description: Código IBGE da cidade; vazio se cadastrada à mão sem ele
         type: string
       id:
         type: integer
@@ -660,6 +669,18 @@ definitions:
         description: Relacionamento com State
         type: integer
       updatedAt:
+        type: string
+    type: object
+  domain.CityFilterRequest:
+    properties:
+      page_no:
+        type: integer
+      page_size:
+        type: integer
+      search:
+        description: parte do nome, sem diferenciar acentos nem maiúsculas
+        type: string
+      uf:
         type: string
     type: object
   domain.Contact:
@@ -724,6 +745,22 @@ definitions:
         type: string
       updatedAt:
         type: string
+    type: object
+  domain.CreateCityRequest:
+    properties:
+      ibge_code:
+        description: 'opcional: a consulta de CEP completa depois'
+        maxLength: 7
+        type: string
+      name:
+        maxLength: 100
+        minLength: 3
+        type: string
+      uf:
+        type: string
+    required:
+    - name
+    - uf
     type: object
   domain.CreateCompanyFiscalConfigRequest:
     properties:
@@ -1782,6 +1819,100 @@ paths:
       summary: Consulta CEP
       tags:
       - CEP
+  /cities:
+    post:
+      consumes:
+      - application/json
+      description: Cadastra uma cidade com nome, UF e código IBGE opcional. Se ela
+        já existir no estado, devolve a existente com status 200, completando o código
+        IBGE que faltar
+      parameters:
+      - description: Dados da Cidade
+        in: body
+        name: city
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateCityRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.ApiCity'
+              type: object
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.ApiCity'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Cadastra cidade
+      tags:
+      - Cidades
+  /cities/filter:
+    post:
+      consumes:
+      - application/json
+      description: Busca cidades por parte do nome (sem diferenciar acentos nem maiúsculas)
+        e por UF, em ordem de nome
+      parameters:
+      - description: Filtros e Dados de Paginação
+        in: body
+        name: filter
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CityFilterRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.ApiCityListPaginated'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Filtra cidades com paginação (PostFilter)
+      tags:
+      - Cidades
   /companies:
     get:
       consumes:

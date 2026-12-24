@@ -152,3 +152,43 @@ func TestMigracao0003_IdempotenteERegrasDeCliente(t *testing.T) {
 		}
 	}
 }
+
+// CFG-040: a 0004 troca a unicidade do código IBGE sem perder cidades, e rodar de novo não dá erro.
+func TestMigracao0004_CidadeSemCodigoIBGE(t *testing.T) {
+	db := testutil.OpenTestDB(t)
+	for _, ddl := range []string{
+		`CREATE TABLE city (id serial, name text NOT NULL, ibge_code text NOT NULL, state_id bigint NOT NULL, deleted_at timestamptz, CONSTRAINT uni_city_ibge_code UNIQUE (ibge_code))`,
+		`INSERT INTO city (name, ibge_code, state_id) VALUES ('Campo Grande', '5002704', 1), ('Dourados', '5003702', 1)`,
+	} {
+		if err := db.Exec(ddl).Error; err != nil {
+			t.Fatalf("%s: %v", ddl, err)
+		}
+	}
+	body, err := embeddedMigrations.ReadFile("migrations/0004_cfg040_cidade_sem_codigo_ibge.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for run := 1; run <= 2; run++ {
+		if err := db.Exec(string(body)).Error; err != nil {
+			t.Fatalf("execução %d: %v", run, err)
+		}
+	}
+	var n int64
+	db.Raw("SELECT count(*) FROM city").Scan(&n)
+	if n != 2 {
+		t.Errorf("cidades depois da migração = %d, quer 2", n)
+	}
+	for _, step := range []struct {
+		sql string
+		ok  bool
+	}{
+		{`INSERT INTO city (name, ibge_code, state_id) VALUES ('A', '', 1), ('B', '', 1)`, true},
+		{`INSERT INTO city (name, ibge_code, state_id) VALUES ('C', '5002704', 1)`, false},
+		{`UPDATE city SET deleted_at = now() WHERE ibge_code = '5002704'`, true},
+		{`INSERT INTO city (name, ibge_code, state_id) VALUES ('C', '5002704', 1)`, true},
+	} {
+		if err := db.Exec(step.sql).Error; (err == nil) != step.ok {
+			t.Errorf("%s: erro = %v, quer aceito = %v", step.sql, err, step.ok)
+		}
+	}
+}

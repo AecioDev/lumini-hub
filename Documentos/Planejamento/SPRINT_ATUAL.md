@@ -1,19 +1,19 @@
 # Sprint 1
 
-- **Situação:** Em planejamento
-- **Objetivo:** a definir com o PO (`/po`)
-- **Início:** a definir
-- **Data prevista do corte:** opcional
-- **Versão:** definida no release
+- **Situação:** Em andamento
+- **Objetivo:** cadastros de clientes e fornecedores completos
+- **Início:** 23/12/2026 (aprovada pelo usuário)
+- **Data prevista do corte:** sem data, o corte é por escopo
+- **Versão:** definida no release (muda o banco)
 
 ## Itens
 
 | ID | Item | Backend | Frontend | Teste do usuário |
 |---|---|---|---|---|
-| VND-001 | Clientes (já em andamento) | Implementado e em commit | Em execução | Pendente |
-| CFG-040 | Consulta de CEP e geografia, só a parte usada em Clientes (já em andamento) | Implementado e em commit | Em execução | Pendente |
-
-Os demais itens entram depois da aprovação do usuário.
+| VND-001 | Clientes | Cadastro em commit. Formato dos nomes: aprovado e em commit | Correções do teste (T2.1 a T2.6), depois do backend de cidades e nomes | Testado, com correções; falta testar as correções |
+| CFG-040 | Consulta de CEP, cadastro de cidades e `person_type`. Fora da sprint: `Document.StateID`, por isso o ID continua aberto no backlog | CEP: em commit. Cidades: aprovada e em commit. `person_type` do fornecedor: junto com o COM-001 | Junto com o ajuste do VND-001 | Depois das correções |
+| COM-001 | Fornecedores | Escrita e na fila (`Modulo_3_Compras/plano_fornecedores.md`), depois das cidades | A preparar | Pendente |
+| CFG-058 | CNPJ com letras no cadastro de Empresas | A preparar | A preparar | Pendente |
 
 ## Critério de corte
 

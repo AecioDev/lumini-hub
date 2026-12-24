@@ -79,7 +79,7 @@ Serviços compartilham o mesmo Postgres físico por enquanto, mas **nunca fazem 
 - **Versão do banco (`Backend/common/dbversion/dbversion.go`):** `AppVersion` (`ano.versao_do_banco.sequencia_versao.sequencia_patch`) é editada em todo release; `Required` sobe `+1` apenas quando o release muda o banco. Leia sempre `dbversion.go`, `PROXIMA_VERSAO.md` e `releases/` para saber a versão atual (nunca fixe a versão nestas regras).
 - **Migrações SQL versionadas:** o que o `AutoMigrate` não faz (remover índice/constraint, ajustar dados) vai em `Backend/common/dbversion/migrations/NNNN_descricao.sql` (`go:embed`), idempotente, sem `BEGIN`/`COMMIT`, tolerando tabela inexistente (`to_regclass(...)` em bloco `DO`). Nunca edite migração já aplicada: crie outra.
 - **Catálogo de permissões:** `Backend/microservices/api.auth/seed/permission_catalog.go` é a fonte única. Toda permissão usada em `RequirePermission("...")` deve estar nele. O seed cria apenas o role `ADMIN` (nunca `DEVELOP`).
-- **Sem seed de geografia:** países, estados e cidades são criados sob demanda na consulta de CEP (`GET /api/cep/:cep`).
+- **Sem seed de geografia:** países, estados e cidades são criados sob demanda na consulta de CEP (`GET /api/cep/:cep`); a cidade também pode ser cadastrada à mão (`POST /api/cities`, código IBGE opcional, busca em `POST /api/cities/filter`). Grave cidades só pelo `GeographyRepository`, que trava o estado (`LockState`) para não duplicar.
 - **Testes Postgres:** usam `testutil.OpenTestDB` com `TEST_DATABASE_URL` apontando para banco cujo nome termine em `_test` (cada teste roda em schema descartável `t_<hex>`). Nunca aponte para o banco de dev.
 
 ---
@@ -106,7 +106,9 @@ Serviços compartilham o mesmo Postgres físico por enquanto, mas **nunca fazem 
   - Toda lista de cadastro usa `ResponsiveTable` (tabela `>=768px` / cartões `<768px`, ações via `RowAction[]`, `scroll={{ x: "max-content" }}`, `useActionButtonSize()`, `aria-label` em botão só com ícone).
   - **Coluna `id` é a 1ª coluna** da grid em toda tabela/listagem de entidade salva (não aparece no cartão mobile).
   - Listas paginadas buscam no servidor (`POST .../filter` + `useDebouncedValue`) com filtros na gaveta `FilterDrawer` + `FilterButton`; `Select` com `allowClear` e placeholder `"Todos…"` (sem opção `"Todos"` real).
-- **Máscaras:** CPF/CNPJ/telefone/CEP usam máscara na tela, mas enviam e gravam **somente dígitos puros** na API/banco. Exceção: o CNPJ é gravado sem pontuação e com letras maiúsculas quando houver (formato alfanumérico; hoje só em clientes). Backend: `utils.NormalizeDocument`, `utils.IsValidCPF`, `utils.IsValidCNPJ`.
+- **Máscaras:** CPF/CNPJ/telefone/CEP usam máscara na tela, mas enviam e gravam **somente dígitos puros** na API/banco. Exceção: o CNPJ é gravado sem pontuação e com letras maiúsculas quando houver (formato alfanumérico; hoje só em clientes). Backend: `utils.NormalizeDocument`, `utils.IsValidCPF`, `utils.IsValidCNPJ`. Frontend: `MaskedInput` (`components/common/`) com `utils/masks.ts`, e `utils/document.ts` para validar CPF/CNPJ.
+- **Formato dos nomes:** nome de pessoa e cidade é ajustado pelo backend ao salvar ("Maria da Silva"): `utils.FormatName` e, no sobrenome separado, `utils.FormatSurname`. Razão social e nome fantasia ficam como digitados (`utils.CollapseSpaces`). Comparação sem acento: `utils.FoldText`.
+- **Contatos, endereços e CEP:** reaproveite `ContactsFields` e `AddressesFields` (`components/address-contact/`, dentro de um `FormProvider`) e `schemas/address-contact-schema.ts`, como na tela de Clientes (`/customers`). No `useFieldArray`, `keyName` diferente de `id`, para não perder o `id` do banco.
 - **Siglas brasileiras:** `CNPJ`, `CPF`, `CEP`, `RG` mantêm o nome brasileiro em todas as camadas (Go, JSON, SQL, TS, Zod). Substantivos comuns seguem em inglês (`Company`, `User`, etc.).
 
 ---

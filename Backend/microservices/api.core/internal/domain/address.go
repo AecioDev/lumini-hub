@@ -33,8 +33,8 @@ func (State) TableName() string {
 type City struct {
 	gorm.Model
 
-	Name     string `gorm:"not null" json:"name"`
-	IBGECode string `gorm:"not null;unique" json:"ibge_code"` // Código IBGE da cidade
+	Name     string `gorm:"size:100;not null" json:"name"`
+	IBGECode string `gorm:"size:7;not null;uniqueIndex:idx_city_ibge_code,where:deleted_at IS NULL AND ibge_code <> ''" json:"ibge_code"` // Código IBGE da cidade; vazio se cadastrada à mão sem ele
 	StateID  uint   `gorm:"not null" json:"state_id"`         // Relacionamento com State
 	State    State  `gorm:"foreignKey:StateID" json:"state"`  // Associação com o estado
 }
@@ -88,6 +88,11 @@ type ApiCity struct {
 	UF       string `json:"uf"`
 }
 
+// ApiCityFromModel converte uma cidade (com State carregado) para exibição
+func ApiCityFromModel(c City) ApiCity {
+	return ApiCity{ID: c.ID, Name: c.Name, IBGECode: c.IBGECode, StateID: c.StateID, UF: c.State.UF}
+}
+
 // ApiAddress representa um endereço para exibição
 type ApiAddress struct {
 	ID           uint    `json:"id"`
@@ -117,14 +122,8 @@ func ApiAddressesFromModel(addresses []Address) *[]ApiAddress {
 			Complement:   a.Complement,
 			ZipCode:      a.ZipCode,
 			CityID:       a.CityID,
-			City: ApiCity{
-				ID:       a.City.ID,
-				Name:     a.City.Name,
-				IBGECode: a.City.IBGECode,
-				StateID:  a.City.StateID,
-				UF:       a.City.State.UF,
-			},
-			IsPrimary: a.IsPrimary,
+			City:         ApiCityFromModel(a.City),
+			IsPrimary:    a.IsPrimary,
 		})
 	}
 	return &dtos

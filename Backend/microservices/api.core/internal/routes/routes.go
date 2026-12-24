@@ -16,6 +16,7 @@ func SetupRoutes(router *gin.RouterGroup, uow repository.UnitOfWork, cfg *config
 	customerHandler := handlers.NewCustomerHandler(uow)
 	supplierHandler := handlers.NewSupplierHandler(uow)
 	cepHandler := handlers.NewCepHandler(uow, service.ViaCepBaseURL)
+	cityHandler := handlers.NewCityHandler(uow)
 	companyHandler := handlers.NewCompanyHandler(uow)
 	companyFiscalConfigHandler := handlers.NewCompanyFiscalConfigHandler(uow, cfg.Security.CertificateEncryptionKey)
 	mailConfigHandler := handlers.NewMailConfigHandler(uow, cfg.Security.CertificateEncryptionKey)
@@ -35,6 +36,14 @@ func SetupRoutes(router *gin.RouterGroup, uow repository.UnitOfWork, cfg *config
 	// Consulta de CEP: sem RequirePermission de propósito, qualquer usuário logado pode consultar (é usada
 	// por mais de um cadastro e devolve só dados públicos).
 	router.GET("/cep/:cep", middlewares.AuthMiddleware(cfg), cepHandler.GetCep)
+
+	// Cidades: também só exigem login, pelo mesmo motivo (a própria consulta de CEP já cria cidades).
+	cities := router.Group("/cities")
+	cities.Use(middlewares.AuthMiddleware(cfg))
+	{
+		cities.POST("/filter", cityHandler.PostCityFilter)
+		cities.POST("", cityHandler.CreateCity)
+	}
 
 	// Rotas de Fornecedores (todas protegidas)
 	suppliers := router.Group("/suppliers")

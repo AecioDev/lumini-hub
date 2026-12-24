@@ -52,7 +52,6 @@ type viaCepResponse struct {
 	Bairro     string `json:"bairro"`
 	Localidade string `json:"localidade"`
 	UF         string `json:"uf"`
-	Estado     string `json:"estado"`
 	IBGE       string `json:"ibge"`
 }
 
@@ -70,21 +69,11 @@ func (s *CepService) Lookup(ctx context.Context, rawCep string) (*domain.ApiCep,
 
 	var city *domain.City
 	err = s.uow.Execute(func(uow repository.UnitOfWork) error {
-		geography := uow.Geography()
-		country, err := geography.EnsureCountry(domain.Country{Name: "Brasil", BacenCode: "1058", PhoneCode: "55"})
+		state, err := ensureBrazilianState(uow, found.UF)
 		if err != nil {
 			return err
 		}
-		state, err := geography.EnsureState(domain.State{
-			Name:      found.Estado,
-			UF:        found.UF,
-			IBGECode:  found.IBGE[:2], // os 2 primeiros dígitos do código da cidade são o do estado
-			CountryID: country.ID,
-		})
-		if err != nil {
-			return err
-		}
-		city, err = geography.EnsureCity(domain.City{Name: found.Localidade, IBGECode: found.IBGE, StateID: state.ID})
+		city, err = uow.Geography().EnsureCity(domain.City{Name: found.Localidade, IBGECode: found.IBGE, StateID: state.ID})
 		return err
 	})
 	if err != nil {
@@ -124,11 +113,8 @@ func (s *CepService) fetch(ctx context.Context, cep string) (*viaCepResponse, er
 	if body.Erro == true || body.Erro == "true" {
 		return nil, ErrCepNotFound
 	}
-	if len(body.IBGE) != 7 || !utils.IsDigits(body.IBGE) || body.Localidade == "" || len(body.UF) != 2 {
+	if body.Localidade == "" || !domain.IsCityCodeOfUF(body.IBGE, body.UF) {
 		return nil, fmt.Errorf("%w: resposta sem cidade", ErrCepUnavailable)
-	}
-	if body.Estado == "" {
-		body.Estado = body.UF
 	}
 	return &body, nil
 }

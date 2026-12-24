@@ -16,6 +16,7 @@ func TestRequests_MaxAlinhadoAoTamanhoDaColuna(t *testing.T) {
 	testutil.AssertRequestMaxMatchesColumnSize(t, Customer{}, CreateCustomerRequest{}, UpdateCustomerRequest{})
 	testutil.AssertRequestMaxMatchesColumnSize(t, Contact{}, ContactRequest{})
 	testutil.AssertRequestMaxMatchesColumnSize(t, Address{}, AddressRequest{})
+	testutil.AssertRequestMaxMatchesColumnSize(t, City{}, CreateCityRequest{})
 	testutil.AssertRequestMaxMatchesColumnSize(t, Supplier{}, CreateSupplierRequest{}, UpdateSupplierRequest{})
 	testutil.AssertRequestMaxMatchesColumnSize(t, Company{}, CreateCompanyRequest{}, UpdateCompanyRequest{})
 	testutil.AssertRequestMaxMatchesColumnSize(t, CompanyFiscalConfig{}, CreateCompanyFiscalConfigRequest{}, UpdateCompanyFiscalConfigRequest{})

@@ -1,6 +1,8 @@
 package validator
 
 import (
+	"unicode/utf8"
+
 	"lumini-hub/api.core/internal/domain"
 	"lumini-hub/api.core/internal/repository"
 	"lumini-hub/common/utils"
@@ -42,13 +44,7 @@ func (v *CustomerValidator) validate(current domain.Customer, req domain.UpdateC
 		return err
 	}
 
-	// Validar nome (se fornecido)
-	if req.FirstName != "" && len(req.FirstName) < 3 {
-		errors.AddError("first_name", "o primeiro nome deve ter pelo menos 3 caracteres")
-	}
-	if req.LastName != "" && len(req.LastName) < 3 {
-		errors.AddError("last_name", "o sobrenome deve ter pelo menos 3 caracteres")
-	}
+	validateCustomerName(&errors, req)
 
 	if err := v.validateContacts(&errors, current, req.Contacts); err != nil {
 		return err
@@ -61,6 +57,25 @@ func (v *CustomerValidator) validate(current domain.Customer, req domain.UpdateC
 		return errors
 	}
 	return nil
+}
+
+// validateCustomerName confere o tamanho mínimo do nome, em letras e não em bytes ("Jó" tem 2). Na pessoa
+// física vale o nome completo, então "Bo Li" é aceito; na jurídica, o nome fantasia.
+func validateCustomerName(errors *ValidationErrors, req domain.UpdateCustomerRequest) {
+	const minLength = 3
+	if req.FirstName == "" {
+		errors.AddError("first_name", "informe o nome")
+		return
+	}
+	if req.PersonType == "J" {
+		if utf8.RuneCountInString(req.FirstName) < minLength {
+			errors.AddError("first_name", "o nome fantasia deve ter pelo menos 3 letras")
+		}
+		return
+	}
+	if utf8.RuneCountInString(utils.CollapseSpaces(req.FirstName+" "+req.LastName)) < minLength {
+		errors.AddError("first_name", "o nome completo deve ter pelo menos 3 letras")
+	}
 }
 
 // validateDocument confere o CPF/CNPJ conforme o tipo de pessoa: CPF opcional na física e CNPJ

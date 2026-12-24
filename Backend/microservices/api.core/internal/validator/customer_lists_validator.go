@@ -10,9 +10,18 @@ import (
 )
 
 // NormalizeCustomerRequest deixa a requisição do jeito que ela é validada, comparada e gravada:
-// documento sem pontuação e em maiúsculas, telefone e CEP só com dígitos, textos sem espaços nas
+// nomes de pessoas formatados ("Maria da Silva"), documento sem pontuação e em maiúsculas, telefone e CEP só com dígitos, textos sem espaços nas
 // pontas e um principal em cada lista. As listas recebidas não são alteradas.
 func NormalizeCustomerRequest(req domain.UpdateCustomerRequest) domain.UpdateCustomerRequest {
+	if req.PersonType == "F" {
+		req.FirstName = utils.FormatName(req.FirstName)
+		req.LastName = utils.FormatSurname(req.LastName)
+	} else {
+		// Nome fantasia fica como digitado: tem siglas ("JBS").
+		req.FirstName = utils.CollapseSpaces(req.FirstName)
+		req.LastName = utils.CollapseSpaces(req.LastName)
+	}
+	req.CompanyName = utils.CollapseSpaces(req.CompanyName)
 	req.DocumentNumber = utils.NormalizeDocument(req.DocumentNumber)
 
 	if req.Contacts != nil {
@@ -23,7 +32,7 @@ func NormalizeCustomerRequest(req domain.UpdateCustomerRequest) domain.UpdateCus
 			if c.Type == domain.ContactTypePhone || c.Type == domain.ContactTypeMobile {
 				c.Contact = utils.RemoveMask(c.Contact)
 			}
-			c.Name = strings.TrimSpace(c.Name)
+			c.Name = utils.FormatName(c.Name)
 			hasPrimary = hasPrimary || c.IsPrimary
 			contacts[i] = c
 		}
