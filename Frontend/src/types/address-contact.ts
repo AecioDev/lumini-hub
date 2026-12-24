@@ -1,4 +1,6 @@
-// Espelha Backend/microservices/api.core/internal/domain/{address,contact}.go
+import type { ApiPagination } from "./common";
+
+// Espelha Backend/microservices/api.core/internal/domain/{address,city,contact}.go
 
 export interface City {
   id: number;
@@ -6,6 +8,26 @@ export interface City {
   ibge_code: string;
   state_id: number;
   uf: string;
+}
+
+export interface CityFilterRequest {
+  /** Parte do nome, sem diferenciar acentos nem maiúsculas. */
+  search?: string;
+  uf?: string;
+  page_no?: number;
+  page_size?: number;
+}
+
+export interface CityListPaginated {
+  data: City[];
+  pagination: ApiPagination;
+}
+
+export interface CreateCityRequest {
+  name: string;
+  uf: string;
+  /** Opcional (vazio): a consulta de CEP completa depois. */
+  ibge_code: string;
 }
 
 export interface Address {

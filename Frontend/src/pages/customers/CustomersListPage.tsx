@@ -16,6 +16,7 @@ import type { ApiCustomer, PersonType } from "@/types/customer";
 import { findPrimary, formatContact } from "@/utils/address-contact";
 import { getApiErrorMessage } from "@/utils/api-error";
 import { maskDocument } from "@/utils/masks";
+import { joinFullName } from "@/utils/person-name";
 
 const PAGE_SIZE = 10;
 
@@ -26,9 +27,6 @@ interface CustomerFilters {
 }
 
 const NO_FILTERS: CustomerFilters = {};
-
-const fullName = (customer: ApiCustomer) =>
-  [customer.first_name, customer.last_name].filter(Boolean).join(" ");
 
 const primaryContact = (customer: ApiCustomer) => {
   const contact = findPrimary(customer.contacts);
@@ -42,7 +40,7 @@ const primaryCity = (customer: ApiCustomer) => {
 
 const renderName = (customer: ApiCustomer) => (
   <div style={{ overflowWrap: "anywhere" }}>
-    <div style={{ fontSize: 13, fontWeight: 500 }}>{fullName(customer)}</div>
+    <div style={{ fontSize: 13, fontWeight: 500 }}>{joinFullName(customer)}</div>
     {customer.person_type === "J" && customer.company_name && (
       <div style={{ fontSize: 12, fontWeight: 400, opacity: 0.6 }}>{customer.company_name}</div>
     )}
@@ -146,7 +144,7 @@ export function CustomersListPage() {
             danger: true,
             confirm: {
               title: "Excluir cliente",
-              description: `Excluir "${fullName(customer)}"? Os contatos e endereços dele também serão excluídos.`,
+              description: `Excluir "${joinFullName(customer)}"? Os contatos e endereços dele também serão excluídos.`,
               onConfirm: () => handleDelete(customer),
             },
           },

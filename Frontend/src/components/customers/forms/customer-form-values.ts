@@ -4,6 +4,7 @@ import type { ApiCustomerDetail, CreateCustomerRequest } from "@/types/customer"
 import { withOnePrimary } from "@/utils/address-contact";
 import { normalizeDocument } from "@/utils/document";
 import { onlyDigits } from "@/utils/masks";
+import { joinFullName, splitFullName } from "@/utils/person-name";
 
 // Valores iniciais do formulário: um cliente novo (com um celular em branco) ou o cliente em edição.
 export function toFormValues(customer?: ApiCustomerDetail): CustomerFormValues {
@@ -22,8 +23,7 @@ export function toFormValues(customer?: ApiCustomerDetail): CustomerFormValues {
 
   return {
     person_type: customer?.person_type ?? "F",
-    first_name: customer?.first_name ?? "",
-    last_name: customer?.last_name ?? "",
+    name: customer ? joinFullName(customer) : "",
     company_name: customer?.company_name ?? "",
     document_number: normalizeDocument(customer?.document_number ?? ""),
     notes: customer?.notes ?? "",
@@ -35,11 +35,13 @@ export function toFormValues(customer?: ApiCustomerDetail): CustomerFormValues {
 
 // As duas listas vão sempre completas, com o id dos itens que já existem: a API exclui o que não vier.
 export function toCustomerRequest(values: CustomerFormValues): CreateCustomerRequest {
+  const { name, ...rest } = values;
+  const isCompany = values.person_type === "J";
   return {
-    ...values,
-    // O campo do outro tipo de pessoa vai vazio.
-    last_name: values.person_type === "F" ? values.last_name : "",
-    company_name: values.person_type === "J" ? values.company_name : "",
+    ...rest,
+    // O nome fantasia vai inteiro; o campo do outro tipo de pessoa vai vazio.
+    ...(isCompany ? { first_name: name, last_name: "" } : splitFullName(name)),
+    company_name: isCompany ? values.company_name : "",
     addresses: values.addresses.map((address) => ({
       id: address.id,
       zip_code: address.zip_code,

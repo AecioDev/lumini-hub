@@ -5,6 +5,7 @@ import type { ApiCustomerDetail } from "@/types/customer";
 import { CONTACT_TYPE_LABELS, formatContact } from "@/utils/address-contact";
 import { getApiErrorMessage } from "@/utils/api-error";
 import { maskCEP, maskDocument } from "@/utils/masks";
+import { joinFullName } from "@/utils/person-name";
 
 interface CustomerDetailDrawerProps {
   customerId: number | null;
@@ -53,12 +54,12 @@ function CustomerDetails({ customer }: { customer: ApiCustomerDetail }) {
       <Descriptions column={1} size="small" bordered>
         <Descriptions.Item label="ID">{customer.id}</Descriptions.Item>
         <Descriptions.Item label="Tipo">{isCompany ? "Jurídica" : "Física"}</Descriptions.Item>
-        <Descriptions.Item label={isCompany ? "Nome fantasia" : "Nome"}>
-          {customer.first_name}
+        <Descriptions.Item label={isCompany ? "Nome fantasia" : "Nome completo"}>
+          {joinFullName(customer)}
         </Descriptions.Item>
-        <Descriptions.Item label={isCompany ? "Razão social" : "Sobrenome"}>
-          {(isCompany ? customer.company_name : customer.last_name) || "—"}
-        </Descriptions.Item>
+        {isCompany && (
+          <Descriptions.Item label="Razão social">{customer.company_name || "—"}</Descriptions.Item>
+        )}
         <Descriptions.Item label={isCompany ? "CNPJ" : "CPF"}>
           {maskDocument(customer.document_number) || "—"}
         </Descriptions.Item>

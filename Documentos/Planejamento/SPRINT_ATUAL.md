@@ -10,8 +10,8 @@
 
 | ID | Item | Backend | Frontend | Teste do usuário |
 |---|---|---|---|---|
-| VND-001 | Clientes | Cadastro em commit. Formato dos nomes: aprovado e em commit | Correções do teste (T2.1 a T2.6), depois do backend de cidades e nomes | Testado, com correções; falta testar as correções |
-| CFG-040 | Consulta de CEP, cadastro de cidades e `person_type`. Fora da sprint: `Document.StateID`, por isso o ID continua aberto no backlog | CEP: em commit. Cidades: aprovada e em commit. `person_type` do fornecedor: junto com o COM-001 | Junto com o ajuste do VND-001 | Depois das correções |
+| VND-001 | Clientes | Cadastro em commit. Formato dos nomes: aprovado e em commit | Correções T2.1 a T2.6 aprovadas na rodada 3 | Falta testar as correções |
+| CFG-040 | Consulta de CEP, cadastro de cidades e `person_type`. Fora da sprint: `Document.StateID`, por isso o ID continua aberto no backlog | CEP: em commit. Cidades: aprovada e em commit. `person_type` do fornecedor: junto com o COM-001 | Aprovado, junto com o VND-001 | Falta testar as cidades |
 | COM-001 | Fornecedores | Escrita e na fila (`Modulo_3_Compras/plano_fornecedores.md`), depois das cidades | A preparar | Pendente |
 | CFG-058 | CNPJ com letras no cadastro de Empresas | A preparar | A preparar | Pendente |
 

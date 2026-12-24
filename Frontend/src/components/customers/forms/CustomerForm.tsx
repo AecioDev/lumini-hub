@@ -26,15 +26,29 @@ const LIST_FIELDS = {
   addresses: ["zip_code", "street", "number", "complement", "neighborhood", "city_id"],
 };
 
-// Diz se o campo apontado pela API está na tela agora; os outros erros vão para a notificação.
-function isFieldOnScreen(path: string, values: CustomerFormValues): path is FieldPath<CustomerFormValues> {
+// Campo da tela que corresponde ao apontado pela API, ou null se não houver: o erro vai para a notificação.
+function fieldOnScreen(path: string, values: CustomerFormValues): FieldPath<CustomerFormValues> | null {
   const item = /^(contacts|addresses)\.(\d+)\.(\w+)$/.exec(path);
   if (item) {
     const list = item[1] as keyof typeof LIST_FIELDS;
-    return Number(item[2]) < values[list].length && LIST_FIELDS[list].includes(item[3]);
+    const onScreen = Number(item[2]) < values[list].length && LIST_FIELDS[list].includes(item[3]);
+    return onScreen ? (path as FieldPath<CustomerFormValues>) : null;
   }
-  const ownField = values.person_type === "F" ? "last_name" : "company_name";
-  return ["person_type", "first_name", "document_number", "notes", ownField].includes(path);
+  const isCompany = values.person_type === "J";
+  switch (path) {
+    case "first_name":
+      return "name";
+    case "last_name":
+      return isCompany ? null : "name";
+    case "company_name":
+      return isCompany ? "company_name" : null;
+    case "person_type":
+    case "document_number":
+    case "notes":
+      return path;
+    default:
+      return null;
+  }
 }
 
 // Formulário de cliente: sem `customer`, cadastra; com `customer`, edita.
@@ -61,8 +75,8 @@ export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
   const handlePersonTypeChange = (next: PersonType) => {
     setValue("person_type", next);
     setValue("document_number", "");
-    setValue(next === "J" ? "last_name" : "company_name", "");
-    clearErrors(["person_type", "document_number", "last_name", "company_name"]);
+    if (next === "F") setValue("company_name", "");
+    clearErrors(["person_type", "document_number", "name", "company_name"]);
   };
 
   // Mostra a aba com erro; se a aba aberta já tem algum, continua nela.
@@ -85,9 +99,10 @@ export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
       const tabs: TabKey[] = [];
       const otherMessages: string[] = [];
       for (const [path, message] of Object.entries(getApiFieldErrors(error))) {
-        if (isFieldOnScreen(path, values)) {
-          setError(path, { type: "server", message });
-          tabs.push(tabOf(path));
+        const field = fieldOnScreen(path, values);
+        if (field) {
+          setError(field, { type: "server", message });
+          tabs.push(tabOf(field));
         } else {
           otherMessages.push(message);
         }
@@ -165,24 +180,27 @@ export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
                           />
                         </FormField>
                       </Col>
-                      <Col xs={24} sm={12}>
+                      <Col xs={24} sm={isCompany ? 12 : 24}>
                         <FormField
-                          label={isCompany ? "Nome fantasia" : "Nome"}
-                          error={errors.first_name}
+                          label={isCompany ? "Nome fantasia" : "Nome completo"}
+                          error={errors.name}
                           required
                           stacked
                         >
                           <Controller
-                            name="first_name"
+                            name="name"
                             control={control}
                             render={({ field }) => (
-                              <Input {...field} aria-label={isCompany ? "Nome fantasia" : "Nome"} />
+                              <Input
+                                {...field}
+                                aria-label={isCompany ? "Nome fantasia" : "Nome completo"}
+                              />
                             )}
                           />
                         </FormField>
                       </Col>
-                      <Col xs={24} sm={12}>
-                        {isCompany ? (
+                      {isCompany && (
+                        <Col xs={24} sm={12}>
                           <FormField label="Razão social" error={errors.company_name} stacked>
                             <Controller
                               name="company_name"
@@ -190,16 +208,8 @@ export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
                               render={({ field }) => <Input {...field} aria-label="Razão social" />}
                             />
                           </FormField>
-                        ) : (
-                          <FormField label="Sobrenome" error={errors.last_name} stacked>
-                            <Controller
-                              name="last_name"
-                              control={control}
-                              render={({ field }) => <Input {...field} aria-label="Sobrenome" />}
-                            />
-                          </FormField>
-                        )}
-                      </Col>
+                        </Col>
+                      )}
                       <Col xs={24}>
                         <FormField label="Observação" error={errors.notes} stacked>
                           <Controller

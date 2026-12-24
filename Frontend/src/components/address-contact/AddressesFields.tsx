@@ -8,6 +8,7 @@ import { EMPTY_ADDRESS, type AddressesFormSection } from "@/schemas/address-cont
 import { cepService } from "@/services/cep/cep-service";
 import { isNotFoundError } from "@/utils/api-error";
 import { maskCEP, onlyDigits } from "@/utils/masks";
+import { CitySelect, type SelectedCity } from "./CitySelect";
 
 // Lista de endereços de um cadastro. Não sabe de qual entidade é: usa a lista `addresses` do formulário
 // em volta (FormProvider). Pode ficar vazia; com itens, tem sempre exatamente um principal.
@@ -52,12 +53,13 @@ export function AddressesFields() {
 
 type CepStatus = "idle" | "loading" | "not_found" | "unavailable";
 
-const CEP_ERRORS: Partial<Record<CepStatus, string>> = {
-  not_found: "CEP não encontrado. Confira os números.",
-  // Sem a consulta não há cidade para gravar: por isso não adianta preencher o resto à mão.
-  unavailable:
-    "Não foi possível consultar o CEP agora. Tente de novo; se continuar assim, remova o endereço, salve o cadastro sem ele e inclua depois.",
+// Só avisos: o CEP é um auxílio, e o endereço pode ser preenchido à mão.
+const CEP_WARNINGS: Partial<Record<CepStatus, string>> = {
+  not_found: "CEP não encontrado. Confira os números ou preencha o endereço à mão.",
+  unavailable: "Não foi possível consultar o CEP agora. Tente de novo ou preencha o endereço à mão.",
 };
+
+const NO_CITY: SelectedCity = { id: 0, name: "", uf: "" };
 
 interface AddressItemProps {
   index: number;
@@ -75,9 +77,9 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
     formState: { errors },
   } = useFormContext<AddressesFormSection>();
   const [cepStatus, setCepStatus] = useState<CepStatus>("idle");
-  const [cityName, uf] = useWatch({
+  const [cityId, cityName, uf] = useWatch({
     control,
-    name: [`addresses.${index}.city_name`, `addresses.${index}.uf`],
+    name: [`addresses.${index}.city_id`, `addresses.${index}.city_name`, `addresses.${index}.uf`],
   });
   const rowErrors = errors.addresses?.[index];
 
@@ -95,31 +97,55 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
     []
   );
 
-  const setCity = (city: { id: number; name: string; uf: string }) => {
+  // O que a última consulta preencheu. Um campo que ainda tem esse valor não foi digitado pelo usuário.
+  const filledByCep = useRef({ street: "", neighborhood: "", cityId: 0 });
+
+  const setCity = (city: SelectedCity) => {
     const base = `addresses.${indexRef.current}` as const;
     setValue(`${base}.city_id`, city.id);
     setValue(`${base}.city_name`, city.name);
     setValue(`${base}.uf`, city.uf);
+    if (city.id) clearErrors(`${base}.city_id`);
   };
 
-  // `keepTyped`: ao tentar de novo, o que o usuário já digitou à mão não é apagado por uma resposta sem
-  // logradouro e bairro (cidade de CEP único).
-  const lookupCep = async (cep: string, keepTyped = false) => {
+  const chooseCity = (city: SelectedCity) => {
+    filledByCep.current.cityId = 0; // escolhida pelo usuário: uma nova consulta que falhe não a apaga
+    setCity(city);
+  };
+
+  // Apaga o que veio do CEP anterior e mantém o que o usuário digitou ou escolheu.
+  const clearFilledByCep = () => {
+    const base = `addresses.${indexRef.current}` as const;
+    const { street, neighborhood, cityId: filledCityId } = filledByCep.current;
+    if (street && getValues(`${base}.street`) === street) setValue(`${base}.street`, "");
+    if (neighborhood && getValues(`${base}.neighborhood`) === neighborhood) {
+      setValue(`${base}.neighborhood`, "");
+    }
+    if (filledCityId && getValues(`${base}.city_id`) === filledCityId) setCity(NO_CITY);
+    filledByCep.current = { street: "", neighborhood: "", cityId: 0 };
+  };
+
+  const lookupCep = async (cep: string) => {
     const current = ++lastLookup.current;
+    // Já no início: salvar durante a consulta não pode gravar o CEP novo com o endereço do anterior.
+    clearFilledByCep();
     setCepStatus("loading");
     try {
       const found = await cepService.lookup(cep);
       if (current !== lastLookup.current) return;
       const base = `addresses.${indexRef.current}` as const;
-      if (found.street || !keepTyped) setValue(`${base}.street`, found.street);
-      if (found.neighborhood || !keepTyped) setValue(`${base}.neighborhood`, found.neighborhood);
+      // Em cidade de CEP único, logradouro e bairro vêm vazios: fica o que foi digitado.
+      for (const field of ["street", "neighborhood"] as const) {
+        if (!found[field]) continue;
+        setValue(`${base}.${field}`, found[field]);
+        clearErrors(`${base}.${field}`);
+      }
       setCity({ id: found.city_id, name: found.city_name, uf: found.uf });
-      clearErrors([
-        `${base}.zip_code`,
-        `${base}.street`,
-        `${base}.neighborhood`,
-        `${base}.city_id`,
-      ]);
+      filledByCep.current = {
+        street: found.street,
+        neighborhood: found.neighborhood,
+        cityId: found.city_id,
+      };
       setCepStatus("idle");
     } catch (error) {
       if (current !== lastLookup.current) return;
@@ -128,7 +154,6 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
   };
 
   const handleCepChange = (cep: string) => {
-    setCity({ id: 0, name: "", uf: "" });
     if (cep.length === 8) {
       void lookupCep(cep);
     } else {
@@ -137,14 +162,19 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
     }
   };
 
-  const cepMessage = CEP_ERRORS[cepStatus];
-  const cepError = cepMessage ? { type: "cep", message: cepMessage } : rowErrors?.zip_code;
+  const cepWarning = CEP_WARNINGS[cepStatus];
 
   return (
     <div style={{ borderBottom: `1px solid ${token.colorBorderSecondary}`, marginBottom: 16 }}>
       <Row gutter={16}>
         <Col xs={24} sm={12} lg={6}>
-          <FormField label="CEP" error={cepError} required stacked>
+          <FormField
+            label="CEP"
+            error={rowErrors?.zip_code}
+            warning={cepWarning}
+            required
+            stacked
+          >
             {/* O Compact e o suffix ficam sempre montados: trocar a estrutura tiraria o foco do campo. */}
             <Space.Compact style={{ width: "100%" }}>
               <Controller
@@ -166,13 +196,13 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
                   />
                 )}
               />
-              {cepStatus === "unavailable" && (
+              {cepWarning && (
                 // Só o ícone: a coluna é estreita, e com texto o CEP não caberia no campo.
                 <Tooltip title="Tentar de novo">
                   <Button
                     icon={<ReloadOutlined />}
                     aria-label="Tentar de novo"
-                    onClick={() => void lookupCep(getValues(`addresses.${index}.zip_code`), true)}
+                    onClick={() => void lookupCep(getValues(`addresses.${index}.zip_code`))}
                   />
                 </Tooltip>
               )}
@@ -222,13 +252,8 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
           </FormField>
         </Col>
         <Col xs={24} sm={12} lg={7}>
-          <FormField label="Cidade/UF" error={rowErrors?.city_id} stacked>
-            <Input
-              value={cityName ? `${cityName}/${uf}` : ""}
-              aria-label="Cidade/UF"
-              placeholder="Preenchida pelo CEP"
-              disabled
-            />
+          <FormField label="Cidade/UF" error={rowErrors?.city_id} required stacked>
+            <CitySelect value={{ id: cityId, name: cityName, uf }} onChange={chooseCity} />
           </FormField>
         </Col>
         <Col xs={24} sm={12} lg={5}>

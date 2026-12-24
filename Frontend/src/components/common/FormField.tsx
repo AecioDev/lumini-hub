@@ -7,6 +7,8 @@ import type { FieldError } from "react-hook-form";
 interface FormFieldProps {
   label?: string;
   error?: FieldError;
+  /** Aviso que não impede salvar. O erro, se houver, tem prioridade. */
+  warning?: string;
   required?: boolean;
   children: ReactNode;
   // Sem <Form> ancestral definindo layout, o Form.Item padrão vira flex-row
@@ -29,8 +31,10 @@ interface FormFieldProps {
 
 // Wrapper fino em cima de Form.Item para exibir label + mensagem de erro do
 // react-hook-form de forma consistente em todos os formulários da aplicação.
-export function FormField({ label, error, required, children, stacked }: FormFieldProps) {
+export function FormField({ label, error, warning, required, children, stacked }: FormFieldProps) {
   const narrow = !useMediaQuery(`(min-width: ${BREAKPOINT_TABLET}px)`);
+  const validateStatus = error ? "error" : warning ? "warning" : "";
+  const help = error?.message ?? warning;
 
   if (stacked || narrow) {
     return (
@@ -42,8 +46,8 @@ export function FormField({ label, error, required, children, stacked }: FormFie
           </div>
         )}
         <Form.Item
-          validateStatus={error ? "error" : ""}
-          help={error?.message}
+          validateStatus={validateStatus}
+          help={help}
           style={{ marginBottom: 0 }}
         >
           {children}
@@ -56,8 +60,8 @@ export function FormField({ label, error, required, children, stacked }: FormFie
     <Form.Item
       label={label}
       required={required}
-      validateStatus={error ? "error" : ""}
-      help={error?.message}
+      validateStatus={validateStatus}
+      help={help}
       style={{ marginBottom: 16 }}
       // labelCol com flex fixo (em vez de deixar o Form.Item quebrar de
       // forma "acidental" conforme a largura do conteúdo) garante duas

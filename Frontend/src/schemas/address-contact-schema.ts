@@ -51,8 +51,8 @@ export const addressSchema = z.object({
   number: z.string().trim().max(20, "Máximo 20 caracteres"),
   complement: z.string().trim().max(100, "Máximo 100 caracteres"),
   neighborhood: z.string().trim().min(1, "Informe o bairro").max(100, "Máximo 100 caracteres"),
-  // A cidade vem sempre da consulta de CEP; 0 é "ainda sem cidade". Nome e UF são só para exibir.
-  city_id: z.number().min(1, "A cidade é preenchida pela consulta do CEP"),
+  // 0 é "ainda sem cidade". Nome e UF são só para exibir.
+  city_id: z.number().min(1, "Selecione a cidade"),
   city_name: z.string(),
   uf: z.string(),
   is_primary: z.boolean(),

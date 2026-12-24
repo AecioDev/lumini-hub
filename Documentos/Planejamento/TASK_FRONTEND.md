@@ -1,7 +1,6 @@
 # Tarefa de frontend: tela de Clientes
 
-- **Situação:** Correções do teste (rodada 3)
-- **Só começar quando:** o backend de cidades e nomes (`TASK_BACKEND.md`) estiver aprovado e em commit
+- **Situação:** Aguardando teste do usuário (rodada 3)
 - **IDs:** VND-001 (frontend) e CFG-040 (uso da consulta de CEP na tela)
 - **Escrita em:** 23/12/2026
 - **Áreas:** `.claude/rules/frontend.md`
@@ -173,3 +172,43 @@ Ao terminar: acrescentar a linha do VND-001 (frontend) no `PROXIMA_VERSAO.md` e 
   - Separar e juntar ficam em funções de `utils/`, para a tela de Fornecedores reaproveitar.
 - **T2.6** Formato dos nomes → quem ajusta ("Maria da Silva") é o backend, ao salvar. A tela **não** repete a regra: só mostra o que a API devolve, inclusive a cidade cadastrada no modal (T2.3).
 - **Documentação:** registrar em `.claude/rules/frontend.md` e no `GEMINI.md` que pessoa física usa um campo só de nome, com as funções de `utils/`.
+
+### Resumo Executor: rodada 3 (23/12/2026)
+- **T2.1:** corrigido. CEP inexistente ou consulta fora do ar viram aviso (amarelo), com o botão de tentar de novo, e não impedem salvar. A falha mantém o que foi digitado e apaga só o que veio do CEP anterior; isso é apagado já no início da nova consulta, para não gravar o CEP novo com o endereço antigo. O sucesso não troca o digitado por vazio.
+- **T2.2:** corrigido. `CitySelect`: busca no servidor com espera na digitação, "Cidade/UF", seleção pelo CEP ou pelo usuário, e a cidade gravada aparece na edição sem buscar. Sem cidade: "Selecione a cidade".
+- **T2.3:** corrigido. Botão `+` abre o `CityCreateModal` (cidade, estado e código IBGE opcional), começando com o texto da busca. Ao salvar, seleciona a cidade devolvida pela API, nova ou já existente. Erros da API aparecem no campo; salvar a cidade não envia nem perde o cadastro do cliente.
+- **T2.4:** corrigido. Exceção do modal em `frontend.md` e `GEMINI.md`.
+- **T2.5:** corrigido. Campo único "Nome completo", com `splitFullName` e `joinFullName` em `utils/person-name.ts`, usados no formulário, na lista e nos detalhes. Erro da API em `first_name` ou `last_name` marca o campo único. Regra documentada em `frontend.md` e `GEMINI.md`.
+- **T2.6:** atendido. A tela não formata nomes; mostra o que a API devolve.
+- **Arquivos novos:** `components/address-contact/CitySelect.tsx` e `CityCreateModal.tsx`, `services/cities/city-service.ts`, `schemas/city-schema.ts`, `utils/person-name.ts`, `utils/brazilian-states.ts`.
+- **Arquivos alterados:** `AddressesFields.tsx`, `FormField.tsx` (propriedade opcional `warning`; as outras telas não mudam), `CustomerForm.tsx`, `customer-form-values.ts`, `CustomerDetailDrawer.tsx`, `CustomersListPage.tsx`, `customer-schema.ts`, `address-contact-schema.ts`, `types/address-contact.ts`, `frontend.md`, `GEMINI.md`, `PROXIMA_VERSAO.md`, `BACKLOG.md` e este arquivo.
+- **Validação:** `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. 21 testes temporários de comportamento (jsdom, API simulada, fora do repositório) passaram, 7 deles novos.
+- **Não verificado / avisos:**
+  - Nada foi visto no navegador nem com a API real; conferir a largura do campo de cidade com o `+` entre 992 e 1.250 px e o modal no celular.
+  - Na edição, o endereço já gravado conta como digitado: trocar o CEP por um que falhe mantém a rua, o bairro e a cidade antigos, com o aviso.
+  - Quando a consulta funciona, o logradouro e o bairro que ela trouxer substituem o que foi digitado.
+  - Cliente antigo com nome composto em `first_name` ("Ana Maria" + "Souza") passa a "Ana" + "Maria Souza" ao ser salvo; o nome completo não muda.
+
+### Resumo Revisor: rodada 3 (23/12/2026): APROVADO
+- **T2.1:** resolvido. CEP inexistente ou fora do ar só avisa, com o botão de tentar de novo, e o endereço é salvo. A falha apaga só o que veio do CEP anterior; o que foi digitado e a cidade escolhida ficam.
+- **T2.2:** resolvido. A cidade é buscada no servidor, selecionada pelo CEP ou pelo usuário, e a gravada aparece na edição. Sem cidade: "Selecione a cidade".
+- **T2.3:** resolvido. O modal começa com o texto da busca, mostra o erro da API no campo e seleciona a cidade devolvida; salvar a cidade não envia nem perde o cadastro do cliente.
+- **T2.4:** resolvido em `frontend.md` e `GEMINI.md` (17.788 bytes).
+- **T2.5:** resolvido. "Ana Maria de Souza" vai como "Ana" + "Maria de Souza" e volta inteiro no formulário, na lista e nos detalhes; o nome fantasia vai inteiro; erro da API em `last_name` marca o campo único.
+- **T2.6:** atendido. A tela não formata nomes.
+- **Conferido:** só o que a rodada alterou, e o contrato de `/cities` com o backend; nada fora do escopo. `BACKLOG.md` continua `[ ]` e `PROXIMA_VERSAO.md` está atualizado. `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. 22 verificações com o formulário real e a API simulada (jsdom, fora do repositório) passaram.
+- **Para o roteiro do teste do usuário (não verificado no navegador nem com a API real):** largura do campo de cidade com o `+` entre 992 e 1.250 px; modal no celular; cadastrar uma cidade que já existe; na edição, trocar o CEP por um que falhe mantém rua, bairro e cidade antigos, com o aviso.
+
+### Resumo PO: rodada 3 (23/12/2026): LIBERADA PARA TESTE
+- **Conferido:** T2.1 a T2.6 no código e no `Resumo Revisor`; `PROXIMA_VERSAO.md` e `BACKLOG.md` atualizados. `pnpm build` passou e `pnpm lint` ficou com 0 erros.
+- **Antes de testar:** reiniciar o backend, para aplicar a migração 0004 e as rotas de cidades. Este roteiro já inclui o da `TASK_BACKEND.md`.
+- **Roteiro do teste:**
+  1. Cadastrar pessoa física "ANA MARIA DE SOUZA" num campo só: na lista, nos detalhes e na edição aparece "Ana Maria de Souza".
+  2. Cadastrar pessoa jurídica "JBS COMERCIAL LTDA": fica igual ao digitado.
+  3. Com um CEP válido: preenche rua, bairro e cidade.
+  4. Com um CEP inexistente e com a internet desligada: aparece só um aviso amarelo. Preencher à mão, escolher a cidade na lista e salvar.
+  5. Buscar uma cidade que não existe, clicar no `+` (o nome já vem preenchido), escolher o estado e salvar: ela fica selecionada, e o que estava digitado no cliente continua lá.
+  6. Cadastrar de novo a mesma cidade, sem acento ou em maiúsculas: é selecionada a que já existe.
+  7. Consultar um CEP dessa cidade: ela continua uma só na lista.
+  8. Editar um cliente com endereço: a cidade aparece sem buscar. Trocar o CEP por um inexistente mantém o endereço, com o aviso.
+  9. Conferir a largura do campo de cidade com o `+`, com a janela entre 992 e 1.250 px, e o modal da cidade no celular.
