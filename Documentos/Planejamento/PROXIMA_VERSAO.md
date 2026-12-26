@@ -23,9 +23,11 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 ## Correções
 
 - **VND-001:** desativar um cliente pela API era recusado; agora funciona. A observação do cliente passa a voltar na consulta. Documento repetido aponta sempre o campo `document_number`. (testado em 23/12/2026)
+- **CFG-040 (subida dos serviços, backend):** o `api.core` podia parar na subida com `não existe a restrição "uni_city_ibge_code"` quando a migração 0004 rodava ao mesmo tempo no `api.auth`. Agora um espera o outro, em qualquer ordem. (testado em 26/12/2026)
 
 ## Interno (não afeta o servidor)
 
+- **CFG-061 (backend):** `run_services.bat` compila os serviços sempre nos mesmos arquivos, em `Backend/bin/`, e só os abre se todos compilarem; o firewall do Windows deixa de pedir liberação a cada execução. Se algum serviço ainda estiver aberto, avisa e para. `run_services.bat compilar` só compila. (testado em 26/12/2026)
 - Papéis de trabalho (PO, Executor, Revisor e Release) disponíveis no Claude Code como `/po`, `/executor`, `/revisor` e `/release`, usando as mesmas regras de `.agent/roles/`; documentação alinhada entre `CLAUDE.md` e `GEMINI.md`, e comandos de validação do backend corrigidos para `go build work` e `go test work`.
 - `CLAUDE.md` enxugado: as regras de cada área (backend, RBAC, banco, e-mail, auditoria, menu, frontend, integrações) foram para `.claude/rules/`, carregadas só quando a área é usada. Senha fixa retirada do `README.md`.
 - Tarefas separadas por área: `TASK_BACKEND.md` e `TASK_FRONTEND.md` no lugar do `TASK_ATUAL.md`, com `/executor` e `/revisor` recebendo `backend` ou `frontend`.

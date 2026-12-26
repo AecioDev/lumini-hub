@@ -39,8 +39,9 @@ func main() {
 	// Ordem de dependência: Country > State > City; Customer e Supplier antes de
 	// Address/Document/Contact (FK customer_id/supplier_id); Address depende de
 	// City e Document de State. Company e CompanyFiscalConfig não dependem dos demais.
+	// Pelo dbversion.AutoMigrate, que espera as migrações SQL do api.auth (os dois sobem juntos).
 	if cfg.Database.AutoMigrate {
-		if err := db.AutoMigrate(
+		if err := dbversion.AutoMigrate(db,
 			&domain.Company{},
 			&domain.CompanyFiscalConfig{},
 			&domain.CompanyEmailConfig{},

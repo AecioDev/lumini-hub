@@ -89,9 +89,9 @@ func main() {
 	log.Println("Servidor api.auth desligado com sucesso")
 }
 
-// ATENÇÃO: prepareDatabase fica neste arquivo de propósito. Os serviços são iniciados com
-// `go run main.go` (run_services.bat), que compila SÓ o main.go: uma função em outro arquivo
-// do pacote daria "undefined" nesse comando (e passaria despercebido em `go build .`).
+// ATENÇÃO: prepareDatabase fica neste arquivo de propósito. O run_services.bat compila
+// cada serviço só pelo main.go (`go build main.go`, a mesma regra do `go run main.go`): uma função
+// em outro arquivo do pacote daria "undefined" (e passaria despercebido em `go build .`).
 // prepareDatabase deixa o banco pronto pro api.auth subir. Tudo roda sob
 // DB_AUTO_MIGRATE (ligado por padrão pra um banco vazio subir sozinho): com a
 // flag desligada — produção com dados reais — o serviço não migra NEM semeia

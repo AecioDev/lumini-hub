@@ -14,11 +14,11 @@ Comunicação e documentação sempre em **português**.
 
 ### Backend (`Backend/`)
 ```powershell
-.\run_services.bat   # sobe api.gateway (4000), api.auth (4001), api.core (4002), api.integrations (4007)
+.\run_services.bat   # compila em Backend/bin/ (nomes fixos) e sobe api.gateway (4000), api.auth (4001), api.core (4002), api.integrations (4007)
 go build work        # compila todos os módulos do Go Workspace
 go test work         # roda testes (testes Postgres pulam se TEST_DATABASE_URL não estiver definida)
 ```
-- Cada serviço sobe com `go run main.go`, que compila **apenas o `main.go`**: tudo o que ele usa deve estar nele ou em pacote importado, **nunca** em outro arquivo solto do `package main` (protegido em `api.auth` por `TestMainCompilaSozinho`).
+- O `run_services.bat` compila cada serviço em `Backend/bin/api.*.exe` e só abre as janelas se todos compilarem (com serviço aberto, avisa e para; `run_services.bat compilar` só compila). Usa `go build main.go`, a mesma regra do `go run main.go`: compila **apenas o `main.go`**: tudo o que ele usa deve estar nele ou em pacote importado, **nunca** em outro arquivo solto do `package main` (protegido em `api.auth` por `TestMainCompilaSozinho`).
 - **Swagger** (rodar em `Backend/microservices/api.gateway/` após criar/alterar handlers):
 ```powershell
 swag init -g main.go -d ./,../../common,../api.auth,../api.core --parseDependency
@@ -77,7 +77,7 @@ Serviços compartilham o mesmo Postgres físico por enquanto, mas **nunca fazem 
   - `true`: cada serviço roda `AutoMigrate` das próprias tabelas; `api.auth` executa `AutoMigrate` → `seed.SyncCatalog` → `seed.BootstrapAdmin` → `seeder.SeedMenuItems` → migrações SQL → `dbversion.Record`.
   - `false`: nenhum serviço migra/semeia; todos chamam `dbversion.Check` e **recusam subir** se o banco estiver atrás de `dbversion.Required` ou houver migração SQL pendente.
 - **Versão do banco (`Backend/common/dbversion/dbversion.go`):** `AppVersion` (`ano.versao_do_banco.sequencia_versao.sequencia_patch`) é editada em todo release; `Required` sobe `+1` apenas quando o release muda o banco. Leia sempre `dbversion.go`, `PROXIMA_VERSAO.md` e `releases/` para saber a versão atual (nunca fixe a versão nestas regras).
-- **Migrações SQL versionadas:** o que o `AutoMigrate` não faz (remover índice/constraint, ajustar dados) vai em `Backend/common/dbversion/migrations/NNNN_descricao.sql` (`go:embed`), idempotente, sem `BEGIN`/`COMMIT`, tolerando tabela inexistente (`to_regclass(...)` em bloco `DO`). Nunca edite migração já aplicada: crie outra.
+- **Migrações SQL versionadas:** o que o `AutoMigrate` não faz (remover índice/constraint, ajustar dados) vai em `Backend/common/dbversion/migrations/NNNN_descricao.sql` (`go:embed`), idempotente, sem `BEGIN`/`COMMIT`, tolerando tabela inexistente (`to_regclass(...)` em bloco `DO`). Nunca edite migração já aplicada: crie outra. Serviço com tabelas alteradas por migração SQL roda o `AutoMigrate` por `dbversion.AutoMigrate` (mesma trava das migrações, pois os serviços sobem juntos), como o `api.core`.
 - **Catálogo de permissões:** `Backend/microservices/api.auth/seed/permission_catalog.go` é a fonte única. Toda permissão usada em `RequirePermission("...")` deve estar nele. O seed cria apenas o role `ADMIN` (nunca `DEVELOP`).
 - **Sem seed de geografia:** países, estados e cidades são criados sob demanda na consulta de CEP (`GET /api/cep/:cep`); a cidade também pode ser cadastrada à mão (`POST /api/cities`, código IBGE opcional, busca em `POST /api/cities/filter`). Grave cidades só pelo `GeographyRepository`, que trava o estado (`LockState`) para não duplicar.
 - **Testes Postgres:** usam `testutil.OpenTestDB` com `TEST_DATABASE_URL` apontando para banco cujo nome termine em `_test` (cada teste roda em schema descartável `t_<hex>`). Nunca aponte para o banco de dev.

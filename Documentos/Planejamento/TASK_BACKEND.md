@@ -1,7 +1,7 @@
 # Tarefa de backend: cidades (lista e cadastro rápido) e formato dos nomes
 
 - **Sprint:** 1
-- **Situação:** Correções do teste (rodada 2)
+- **Situação:** Concluída (rodada 2)
 - **IDs:** CFG-040 (cidades), VND-001 (formato dos nomes) e, na rodada 2, CFG-061 (executáveis fixos do backend)
 - **Escrita em:** 23/12/2026
 - **Áreas:** `.claude/rules/backend.md` e `.claude/rules/banco.md`
@@ -178,3 +178,38 @@ Ao terminar: linhas do CFG-040 (cidades, backend) e do VND-001 (formato dos nome
 - **Teste encerrado pelo usuário em 23/12/2026.** Cidades e formato dos nomes testados e aprovados.
 - **Para a rodada 2, já liberada:** só T1.1 e T1.2, acima.
 - **T1.1:** subir os serviços de novo resolveu, o que é compatível com a causa descrita.
+
+### Resumo Executor: rodada 2 (26/12/2026)
+- **T1.1:** corrigido. Causa confirmada: um teste que põe a 0004 entre a leitura e o `DROP` do `AutoMigrate` dá o mesmo erro (42704) com o código antigo e passa com a correção. A função nova `dbversion.AutoMigrate` usa a mesma trava das migrações SQL, e o `api.core` passou a chamá-la. A trava é da sessão: é solta no fim, com sucesso ou erro, e pelo Postgres se o processo morrer. Sem deadlock com o `api.auth`: ele não segura a trava no próprio `AutoMigrate`, só em cada migração SQL. A 0004 não mudou.
+- **T1.2 (CFG-061):** feito como pedido. O script confere se algum executável está em uso **antes** de compilar, porque o `go build` no Windows pode trocar o arquivo de um serviço aberto sem dar erro. Acrescentei `run_services.bat compilar`, que só compila (usado na verificação).
+- **Arquivos alterados:** `common/dbversion/migrations.go` e `automigrate_test.go` (novo); `api.core/main.go` e `internal/service/boot_migration_test.go` (novo); comentários de `api.auth/main.go` e `run_test.go`; `run_services.bat`; `Backend/README.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/rules/banco.md`, `PROXIMA_VERSAO.md` e `BACKLOG.md`.
+- **Validação:**
+  - `go build work` e `go vet work` sem erros; `go test work` com 185 testes aprovados e nenhum ignorado, com os de banco **rodando** em Postgres descartável.
+  - Executáveis reais nesse mesmo Postgres: `api.core` sozinho e `api.auth` + `api.core` juntos, em banco vazio e existente, e juntos partindo da constraint antiga. Todos subiram, com o índice parcial criado.
+  - Script real só com `compilar`: os quatro arquivos em `Backend/bin/`. Os demais casos numa cópia com serviços de mentira, em caminho com espaço e chamada de outra pasta: subida normal, serviço aberto (avisa, nada muda) e erro de compilação (nenhuma janela aberta).
+- **Não verificado / avisos:**
+  - Subida pelo script com os serviços reais e o comportamento do firewall: ficam para o teste do usuário.
+  - O script não percebe serviços abertos pela versão antiga (`go run`): feche essas janelas antes da primeira execução.
+  - O `api.integrations` continua com o `AutoMigrate` sem a trava: nenhuma migração SQL mexe nas tabelas dele hoje.
+  - Executáveis antigos, não apagados: `Backend/bin/main.exe` e os `.exe` nas pastas de `api.auth`, `api.core` e `api.gateway`.
+  - O `Backend/build.bat` aponta para `./cmd/api`, que não existe mais; e o `.agent/roles/executor.md` ainda diz que o boot usa `go run main.go`. Fora do escopo, não alterados.
+
+### Resumo Revisor: rodada 2 (26/12/2026): APROVADO
+- **T1.1:** resolvido. O `AutoMigrate` do `api.core` usa a mesma trava das migrações SQL, numa conexão só, e a solta com sucesso ou erro. Não vi caminho para deadlock: quem espera a trava ainda não bloqueou nenhuma tabela. Os testes cobrem a trava ocupada, as duas ordens, a subida simultânea e a falha original. Migrações, `Required` e `AppVersion` não mudaram.
+- **T1.2 (CFG-061):** resolvido. Nomes fixos em `Backend/bin/`, compilação dos quatro antes de abrir janelas, aviso com serviço aberto, mesmos títulos, portas e pasta de execução. Documentação e comentários atualizados.
+- **Validação:** `go build work` e `go vet work` sem erros; `go test work` com 185 testes aprovados e nenhum ignorado, com os de banco **rodando** em Postgres temporário; os da trava repetidos mais 4 vezes, sem falha. Script testado numa cópia com serviços de mentira, no modo `compilar`, em caminho com espaço e chamado de outra pasta: normal, serviço em uso (nada muda) e erro de compilação (para, com saída 1).
+- **Não verificado:** abertura das janelas pelo script, firewall e subida com os serviços reais: ficam para o teste do usuário.
+- **Para o PO:** o `.agent/roles/executor.md` ainda cita `go run main.go` no boot, e o `Backend/build.bat` aponta para uma pasta que não existe mais (avisos do Executor). Não impedem o teste.
+
+### Resumo PO: rodada 2 (26/12/2026): LIBERADA PARA TESTE
+- **Conferido:** T1.1 e T1.2 no código, nos testes e nos resumos; `PROXIMA_VERSAO.md` e `BACKLOG.md` atualizados. `go vet work` e `go test work` passaram aqui, com os testes de banco ignorados (sem `TEST_DATABASE_URL`); os que rodaram foram os do Executor e do Revisor.
+- **Roteiro do teste:**
+  1. Fechar todas as janelas antigas dos serviços, abertas pelo `go run`: o script novo não as percebe.
+  2. Rodar `run_services.bat`: compila os quatro, abre as quatro janelas e o sistema funciona. O firewall pode pedir a liberação de cada serviço.
+  3. Com os serviços abertos, rodar o script de novo: ele avisa quais estão em uso e para.
+  4. Fechar as janelas e rodar mais uma vez: sobe sem novo pedido do firewall, e nenhuma pasta `go-build` fica sobrando em `%TEMP%`.
+- **Sem teste manual para o T1.1:** a falha dependia de coincidência na subida; está coberta por teste automático que a reproduz.
+- **Avisos fora do escopo:** `Backend/build.bat` está quebrado (aponta para `./cmd/api`) e o `.agent/roles/executor.md` ainda cita o `go run` no boot. Decisão do usuário.
+
+### Resumo PO: rodada 2 (26/12/2026): CONCLUÍDA
+- Testada e aprovada pelo usuário em 26/12/2026.

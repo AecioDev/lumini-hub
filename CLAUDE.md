@@ -10,13 +10,13 @@ O Lumini Hub é um sistema ERP com backend em microsserviços Go (`Backend/`) e 
 
 ### Backend (Go, a partir de `Backend/`)
 ```powershell
-.\run_services.bat        # sobe api.gateway (4000), api.auth (4001), api.core (4002), api.integrations (4007) em janelas separadas
+.\run_services.bat        # compila em Backend/bin/ e sobe api.gateway (4000), api.auth (4001), api.core (4002), api.integrations (4007) em janelas separadas
 go build work              # compila todos os módulos do go.work (./... falha aqui: a raiz de Backend/ não é um módulo)
 go test work                # roda os testes; os que precisam de Postgres são ignorados se TEST_DATABASE_URL não estiver definida (ver `.claude/rules/banco.md`)
 ```
 Exige um PostgreSQL local na porta 5432 e um `Backend/.env` (ver `Backend/.env.example`; ele também documenta `DB_AUTO_MIGRATE`, `BOOTSTRAP_ADMIN_*` e `TEST_DATABASE_URL`).
 
-Cada serviço é iniciado com `go run main.go` (é o que o `run_services.bat` faz), que compila **apenas o `main.go`**: tudo o que o `main.go` usa precisa estar nele ou em um pacote importado, nunca em outro arquivo do `package main` (passa em `go build .`, mas quebra o `go run main.go` com `undefined`). O `api.auth` tem um teste (`TestMainCompilaSozinho`) que protege isso.
+O `run_services.bat` compila os quatro serviços sempre nos mesmos arquivos (`Backend/bin/api.*.exe`, fora do git) e só abre as janelas se todos compilarem; com um serviço ainda aberto, ele avisa e para, sem encerrar nada. `run_services.bat compilar` só compila. A compilação é pelo arquivo (`go build main.go`, como no `go run main.go`, que continua valendo para uso avulso), ou seja, **apenas o `main.go`**: tudo o que o `main.go` usa precisa estar nele ou em um pacote importado, nunca em outro arquivo do `package main` (passa em `go build .`, mas quebra essa compilação com `undefined`). O `api.auth` tem um teste (`TestMainCompilaSozinho`) que protege isso.
 
 Regerar o Swagger depois de adicionar ou alterar handlers (rodar a partir de `Backend/microservices/api.gateway/`):
 ```powershell

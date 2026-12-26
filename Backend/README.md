@@ -52,7 +52,11 @@ Para facilitar a inicialização simultânea dos serviços do backend, disponibi
    ```powershell
    .\run_services.bat
    ```
-   *(Isso abrirá automaticamente novas janelas do Prompt de Comando para executar individualmente a `api.auth`, `api.core`, `api.integrations` e o `api.gateway`)*.
+   *(O script compila os quatro serviços em `Backend/bin/`, sempre nos mesmos arquivos, e, se todos compilarem, abre uma janela do Prompt de Comando para cada um: `api.auth`, `api.core`, `api.integrations` e `api.gateway`)*.
+
+Para rodar de novo, feche antes as janelas dos serviços: o script avisa se algum ainda estiver aberto e não encerra nada sozinho. Na primeira vez, o firewall do Windows pede a liberação de cada executável; como o caminho não muda, ele não pede de novo.
+
+Para só compilar, sem abrir os serviços: `.\run_services.bat compilar`. Para rodar um serviço avulso, `go run main.go` na pasta dele continua funcionando.
 
 Agora, todas as requisições do frontend devem ser feitas diretamente à porta **`4000`** (ex: `http://localhost:4000/api/...`).
 
@@ -73,6 +77,6 @@ Backend/
 │   ├── api.core/          # Clientes, Fornecedores, Empresas & Cadastros (Porta 4002)
 │   └── api.integrations/  # Sync Loja Integrada <-> SQL Server legado (Porta 4007)
 ├── go.work                # Configuração do Workspace do Go
-├── run_services.bat       # Script utilitário de execução paralela
+├── run_services.bat       # Compila os serviços em bin/ e abre cada um numa janela
 └── README.md              # Este arquivo
 ```
