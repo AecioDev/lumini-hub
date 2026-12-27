@@ -1,81 +1,62 @@
-# Tarefa de frontend: melhorias de uso (Enter, avisos, menu do celular e logo)
+# Tarefa de frontend: CNPJ com letras em Empresas e e-mail repetido nos contatos
 
 - **Sprint:** 1
-- **Situação:** Concluída (rodada 2)
-- **IDs:** CFG-065 (Enter e Ctrl + Enter), CFG-066 (avisos), CFG-067 (menu do celular) e CFG-068 (logo)
+- **Situação:** Concluída (rodada 1)
+- **IDs:** CFG-058 (tela de Empresas) e VND-004 (tela)
 - **Escrita em:** 26/12/2026
-- **Áreas:** `.claude/rules/frontend.md` e `.claude/rules/menu.md`
-- **Depende de:** nada; não precisa de backend
+- **Áreas:** `.claude/rules/frontend.md`
+- **Depende de:** backend do CFG-058, aprovado e em commit (`1257c7b`). O backend do VND-004 está em `TASK_BACKEND.md` e pode andar ao mesmo tempo; a tela não precisa esperar por ele
 
 ## Objetivo
 
-Agilizar a digitação nos formulários e deixar mais claros os avisos, o menu do celular e o caminho para a tela inicial.
+Cadastrar empresas com o novo CNPJ da Receita, com máscara e validação iguais às de Clientes e Fornecedores, e não aceitar o mesmo e-mail duas vezes na lista de contatos de um cadastro.
+
+## Situação atual
+
+- O CNPJ de empresa é um campo de texto sem máscara, e a tela só confere se está preenchido na Matriz.
+- A lista de empresas mostra o CNPJ sem pontuação, e a busca só o acha digitado do mesmo jeito.
+- A comparação do certificado com o CNPJ da empresa usa só os números: ignora as letras e pode dizer que confere quando não confere.
+- Na lista de contatos, só o celular repetido é recusado.
 
 ## O que entra
 
-### Enter avança, Ctrl + Enter salva (CFG-065)
-Onde vale: os formulários de Clientes, Fornecedores, Usuários, Empresas (dados e fiscal), Perfis, Permissões, Integrações, E-mail e o modal de cadastrar cidade.
+### Empresas (CFG-058)
+- **Campo CNPJ:** `MaskedInput` com `maskCNPJ` e `normalizeDocument`, como em `PersonForm`. O formulário guarda e envia sem pontuação, com letras maiúsculas. O texto de ajuda da vinculada ("Deixe em branco...") continua.
+- **Validação:** `isValidCNPJ` no `company-schema.ts`, com "CNPJ inválido". Continua obrigatório só na Matriz; vazio é aceito na vinculada.
+- **Erro da API** no cadastro e na edição (ex.: "CNPJ já está em uso"): aparece no campo certo, por `getApiFieldErrors`, além do aviso. Se a gravação falhar, o logo pendente continua sem ser enviado, como hoje.
+- **Empresa antiga com CNPJ inválido:** a tela abre com o valor atual, e ao salvar o erro aparece no CNPJ.
+- **Lista:** CNPJ com máscara na tabela e nos cartões. A busca acha o CNPJ com ou sem pontuação, em maiúsculas ou minúsculas, inteiro ou em parte. Busca só com pontuação não pode trazer tudo.
+- **Certificado:** a comparação com o CNPJ da empresa usa `normalizeDocument`, com as letras.
+- Vale também para o cadastro da primeira empresa (`CompanySelectionGate`), que usa o mesmo formulário.
 
-| Onde está o foco | Enter |
-|---|---|
-| Campo de texto, número ou senha | Vai para o próximo campo, sem enviar |
-| Lista (`Select`) fechada | Vai para o próximo campo; abre com espaço, seta ou digitando |
-| Lista aberta | Escolhe a opção e fica no campo; o Enter seguinte avança |
-| Tipo de pessoa, caixa de marcar, liga/desliga | Vai para o próximo campo; muda com espaço ou setas |
-| Observação e descrição (várias linhas) | Quebra a linha; `Tab` avança |
-| Botão ou link | Aciona, como hoje |
-| Último campo visível | Vai para o botão Salvar |
-
-- **Próximo campo** é o seguinte na ordem da tela, dentro do mesmo formulário e da aba aberta. Pula desabilitados, escondidos e botões (remover, consultar de novo, Cancelar).
-- **Ctrl + Enter** salva de qualquer campo do formulário, inclusive os de várias linhas, com o mesmo efeito do botão Salvar: valida, marca os erros e abre a aba do primeiro. Não faz nada enquanto já estiver salvando ou com o Salvar desabilitado.
-- **Janelas abertas sobre o formulário** (cidade, pergunta do CEP, confirmações) não avançam nem enviam o formulário de trás. No modal da cidade, Ctrl + Enter salva só a cidade.
-- Tela com mais de um formulário: vale só o que tem o foco.
-- **Não mudam:** login, telas de senha, busca das listas, filtros e o campo de teste do E-mail, que já tem ação própria no Enter.
-- **Dica na barra de status**, à direita, antes da etiqueta do ambiente: "Enter: próximo campo · Ctrl + Enter: salvar". Só com um desses formulários na tela e a partir de 768 px. Se faltar espaço, o nome da empresa é cortado primeiro.
-- Um só lugar com a regra, usado por todos os formulários. Nada de copiar em cada um.
-
-### Avisos mais visíveis (CFG-066)
-- Borda e leve tom de fundo na cor do tipo: sucesso verde, erro vermelho, atenção amarelo e informação ciano, com as cores já definidas no tema. Bem visíveis e com texto legível no claro e no escuro.
-- Criar o tipo **atenção** no `useFeedback` (`warning`, título "Atenção"). O título padrão de `info` passa de "Aviso" para "Informação". Rever os usos atuais de `info` e trocar para `warning` os que alertam sobre algo que não deu certo.
-- Posição, tempo na tela e textos não mudam.
-
-### Menu do celular (CFG-067)
-- Título **"Menu principal"** acima dos itens, no mesmo estilo de "Favoritos".
-- Os favoritos ficam num bloco próprio, com borda, fundo suave e uma estrela amarela (a mesma cor da estrela marcada no menu) ao lado do título. A tela atual continua identificável no bloco.
-- Sem favoritos, nenhum dos dois títulos aparece.
-- Só na gaveta do menu. O menu fixo e os favoritos do cabeçalho não mudam.
-
-### Logo leva à tela inicial (CFG-068)
-- O logo do topo do menu vira um link para `/`, no menu aberto, no recolhido (só o ícone) e na gaveta. Funciona pelo teclado e tem nome acessível ("Ir para a tela inicial").
-- Na gaveta, clicar a fecha, mesmo se a pessoa já estiver na tela inicial.
-- Os logos da barra de status, do login e da escolha de empresa não mudam.
+### E-mail repetido (VND-004), em Clientes e Fornecedores
+- No `contactsSchema`: o mesmo e-mail duas vezes na lista é recusado, sem diferenciar maiúsculas nem espaços nas pontas, com "Este e-mail está repetido na lista de contatos" no item repetido (o segundo em diante).
+- O telefone fixo pode repetir na lista. O e-mail repetido em outro cadastro continua aceito.
 
 ### Documentação
-- `frontend.md`, `menu.md` e `GEMINI.md` (menos de 24.000 bytes): como um formulário novo recebe o Enter e o Ctrl + Enter, os quatro tipos do `useFeedback` e o que mudou no menu.
+- `CLAUDE.md` e `GEMINI.md` (menos de 24.000 bytes) dizem que a tela de Empresas ainda só aceita números: atualizar. Regra do e-mail em `frontend.md`, se houver onde.
 
 ## O que fica de fora
 
-- `Backend/`, outros atalhos de teclado e aviso de alterações não salvas.
-- "Sistema indisponível" nas demais telas (CFG-064).
+- `Backend/`, dados fiscais da empresa e consulta de CNPJ na Receita.
+- Outras mudanças no layout de Empresas.
 
 ## Arquivos esperados
 
-- `hooks/useFeedback.ts`, `theme/antd-theme.ts` ou `index.css`
-- `components/layout/`: `StatusBar`, `SiderContent`, `FavoritesShortcuts`, `FavoriteLink`, `MobileMenu`
-- Um componente ou hook comum para o Enter e os formulários listados acima
+- `schemas/company-schema.ts` e `schemas/address-contact-schema.ts`
+- `components/companies/CompaniesTable.tsx`, `forms/CompanyForm.tsx`, `forms/CompanyFiscalConfigForm.tsx`
+- `hooks/useCreateCompany.ts` e `pages/settings/companies/EditCompanyPage.tsx`, para o erro no campo
 
 ## Critérios de aceite
 
-1. Preencher um fornecedor só com o teclado, usando Enter: passa por todos os campos na ordem, sem enviar antes da hora, e do último vai para o Salvar.
-2. Ctrl + Enter salva a partir de um campo comum, de uma lista e da observação. Com erro, marca os campos e abre a aba certa.
-3. Enter na observação quebra a linha; em lista aberta escolhe a opção; em lista fechada avança.
-4. No modal da cidade, Enter e Ctrl + Enter não mexem no cadastro de trás. Na pergunta do CEP, Enter aciona o botão com foco.
-5. Apertar Ctrl + Enter várias vezes seguidas grava uma vez só.
-6. Login, telas de senha, busca e teste de e-mail funcionam com Enter como hoje.
-7. A dica aparece só com formulário na tela, some ao sair dele e não aparece no celular.
-8. Os quatro tipos de aviso se destacam do fundo nos temas claro e escuro.
-9. Na gaveta, com favoritos: bloco destacado e "Menu principal". Sem favoritos: sem títulos.
-10. O logo leva à tela inicial nos três formatos do menu, e a gaveta fecha.
+1. Matriz com `12.ABC.345/01DE-35`, digitado em minúsculas ou colado com pontuação, é salva e aparece com máscara na lista.
+2. CNPJ com dígito errado é barrado na tela, no campo. Matriz sem CNPJ também; vinculada sem CNPJ é salva.
+3. CNPJ de outra empresa: a mensagem da API aparece no campo do CNPJ, ao criar e ao editar.
+4. A busca acha a empresa por `12.ABC`, `12abc` e pelo nome.
+5. Certificado com CNPJ de letras diferentes das da empresa aparece como divergente; com o mesmo, confere.
+6. Enter, Ctrl + Enter, logo e vínculo continuam funcionando no formulário de Empresas.
+7. `Contato@x.com` e `contato@X.com` na mesma lista: erro no segundo. Trocando um deles, salva. O mesmo telefone fixo duas vezes é aceito.
+8. Tudo funciona no celular, sem nada rolando de lado.
 
 ## Verificação
 
@@ -88,72 +69,47 @@ pnpm lint
 
 O uso no navegador é conferido pelo usuário; o Executor informa o que não pôde verificar.
 
-Ao terminar: uma linha por item no `PROXIMA_VERSAO.md` e a nota `(implementado, aguardando teste)` nos quatro itens do `BACKLOG.md`, mantendo `[ ]`.
+**A tarefa de backend pode estar em andamento na mesma pasta.** Não toque em `Backend/` nem em `TASK_BACKEND.md`, e nos arquivos comuns altere só as linhas desta tarefa.
+
+Ao terminar: linhas do CFG-058 (frontend) e do VND-004 (frontend) no `PROXIMA_VERSAO.md` e a nota `(frontend implementado, aguardando teste)` nos dois itens do `BACKLOG.md`, mantendo `[ ]`.
 
 ## Andamento
 
 ### Resumo Executor: rodada 1 (26/12/2026)
-- **CFG-065:** a regra fica só no `KeyboardForm` (`components/common/`), que substitui o `<form>` em todos os formulários da tarefa, no modal da cidade e na aba Permissões do Perfil, que não era um formulário e passou a ser. Com modal aberto, as teclas não mexem no formulário de trás. Também impede gravar duas vezes enquanto a gravação não termina, inclusive pelo clique. O Ctrl + Enter leva o foco ao Salvar antes de acioná-lo, como no clique, porque alguns campos completam o valor ao sair (ex.: sugestão de usuário). O tipo de pessoa ganhou `name`: sem ele, as setas não trocavam a opção.
-- **Dica:** na barra de status, a partir de 768 px, só com um formulário visível e que tenha o Salvar. Some em outra aba e em tela só de leitura.
-- **CFG-066:** borda e tom na cor do tipo, num lugar só (`useFeedback`), com as cores do tema. Tipo `warning` criado. Dos dois usos de `info`, "E-mail não enviado" (criação de usuário) virou `warning`; "Exportação ainda não implementada" continua `info`.
-- **CFG-067:** bloco com borda, fundo suave e estrela amarela, e título "Menu principal". A tela atual fica no azul do item selecionado do menu; antes, na gaveta, ela não tinha destaque visível.
-- **CFG-068:** o logo é um link para `/`, com nome acessível, nos três formatos do menu; na gaveta, fecha mesmo se já estiver na tela inicial.
-- **Arquivos novos:** `components/common/KeyboardForm.tsx` e `keyboard-form-store.ts`.
-- **Arquivos alterados:** `PersonForm`, `CityCreateModal`, `CompanyForm`, `CompanyFiscalConfigForm`, `IntegrationSettingsForm`, `PermissionForm`, `RoleForm`, `RolePermissionsEditor`, `SmtpConfigForm`, `CreateUserForm`, `EditUserForm`; páginas de criar e editar de Perfis e Permissões (devolvem a promessa da gravação); `StatusBar`, `SiderContent`, `FavoritesShortcuts`, `FavoriteLink`, `MobileMenu`; `useFeedback.ts`, `antd-theme.ts`; `frontend.md`, `menu.md`, `GEMINI.md`, `PROXIMA_VERSAO.md`, `BACKLOG.md` e este arquivo.
-- **Validação:** `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. 43 testes temporários (jsdom, API simulada, fora do repositório) passaram: os 34 anteriores e 9 novos, de teclado (fornecedor, cidade, e-mail e permissões do perfil), dica, gaveta, logo e avisos nos dois temas. Três dos novos falharam no começo por causa do simulador (teclas sem o código que o antd usa e um clique em rádio); ajustei os testes, não o código.
+- **CFG-058, campo:** CNPJ com `MaskedInput` e `isValidCNPJ`; guarda e envia sem pontuação, em maiúsculas. Obrigatório só na Matriz. Vale para o cadastro, a edição e a primeira empresa.
+- **CFG-058, erro da API:** o `CompanyForm` marca o campo que a API apontar (CNPJ, razão social, nome fantasia ou vínculo), além do aviso. Para isso, o `useCreateCompany` passou a repassar o erro. O logo pendente continua sem ser enviado quando a gravação falha.
+- **CFG-058, lista e certificado:** CNPJ com máscara na tabela e nos cartões; a busca o acha com ou sem pontuação, em maiúsculas ou minúsculas, e só pontuação não acha CNPJ nenhum. A comparação do certificado usa as letras.
+- **VND-004:** e-mail repetido recusado no `contactsSchema`, do segundo em diante; ao corrigir qualquer um dos dois, o erro sai. O telefone fixo pode repetir.
+- **Corrigido junto:** as duas telas que criam empresa não devolviam a promessa da gravação, então a proteção do `KeyboardForm` contra gravar duas vezes (CFG-065) não valia por completo nelas. Agora vale.
+- **Arquivos alterados:** `company-schema.ts`, `address-contact-schema.ts`, `CompaniesTable.tsx`, `CompanyForm.tsx`, `CompanyFiscalConfigForm.tsx`, `CompanySelectionGate.tsx`, `ContactsFields.tsx` (só comentário), `useCreateCompany.ts`, `CreateCompanyPage.tsx`, `EditCompanyPage.tsx`, `CLAUDE.md`, `GEMINI.md`, `frontend.md`, `PROXIMA_VERSAO.md`, `BACKLOG.md` e este arquivo.
+- **Validação:** `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. 53 testes temporários (jsdom, API simulada, fora do repositório) passaram: os 45 anteriores e 8 novos, de criar, editar, primeira empresa, logo, lista e busca (tabela e cartões), certificado e contatos.
 - **Não verificado / avisos:**
-  - Nada foi visto no navegador: aparência dos avisos e do bloco de favoritos, corte do nome da empresa na barra de status e a dica ao trocar de aba. O teclado em Usuários, Empresas, Integrações e nos dados de Perfis e Permissões usa o mesmo componente, mas não teve teste próprio.
-  - Na pergunta do CEP, o foco vai para a janela, não para um botão: é preciso `Tab` até o botão antes do Enter. Deixei assim para um Enter de quem está digitando não aceitar o endereço sem querer.
-  - Na configuração fiscal, o Enter na senha do certificado vai para o Salvar da configuração, não para "Confirmar Envio", porque a regra pula os botões.
-  - Os dois avisos dos favoritos do menu (limite de 5 e erro ao salvar) usam outro componente do antd, no alto e no centro, e não ganharam a borda. Mudá-los trocaria a posição, que a tarefa manda manter; o PO decide.
+  - Nada foi visto no navegador nem com a API real, inclusive o celular.
+  - Se a Matriz sem CNPJ der erro e a pessoa escolher um vínculo, a mensagem "CNPJ é obrigatório" continua no campo até salvar de novo ou mexer no CNPJ. Não impede salvar, e já era assim.
 
-### Resumo Revisor: rodada 1 (26/12/2026): CORREÇÕES
-- **R1.1** `components/common/KeyboardForm.tsx`, `handleKeyDown` (a saída antecipada "Botões e links continuam com o Enter deles"): no último campo, **segurar** o Enter por cerca de meio segundo pode gravar o cadastro. A primeira tecla leva o foco ao Salvar; as repetições já chegam ao botão, que não as bloqueia, e o navegador as trata como clique. Contraria o critério 1 ("sem enviar antes da hora"). O `event.repeat` já é barrado nos campos e no Ctrl + Enter; falta este caso → ignorar (`preventDefault`) o Enter repetido quando o foco está no botão Salvar. Um Enter novo nele continua gravando.
-  - Conferido no simulador: a repetição no Salvar passa sem bloqueio. O clique que ela gera é o comportamento padrão dos navegadores; não foi visto em um.
-- **De acordo, sem correção:**
-  - **CFG-065, campos:** Enter percorre todos os campos, na ordem da tela, até o Salvar, sem enviar, nos formulários de Fornecedores (física, jurídica, dois contatos e endereços), Usuários (dados e permissões), Empresas (dados e fiscal), Perfis (dados e permissões), Permissões, Integrações e E-mail. Clientes usa o mesmo formulário de Fornecedores. Lista aberta escolhe e fica; fechada avança; liga/desliga e caixas não mudam com Enter; observação e descrição quebram a linha.
-  - **CFG-065, janelas:** com a pergunta do CEP aberta, Enter e Ctrl + Enter não avançam nem enviam o cadastro de trás, e os botões dela mantêm o Enter. No modal da cidade, as teclas valem só para a cidade.
-  - **CFG-065, gravação:** vários Ctrl + Enter e um clique seguidos gravaram uma vez só; com erro, os campos são marcados.
-  - **Não mudaram:** login, telas de senha, busca e filtros não têm alteração no código; o campo de teste do E-mail continua com a ação própria no Enter.
-  - **CFG-066, CFG-067 e CFG-068:** de acordo: quatro tipos com cor e título próprios, bloco de favoritos e "Menu principal" só na gaveta, e logo como link, que fecha a gaveta mesmo já na tela inicial.
-- **Conferido também:** escopo, `BACKLOG.md` em `[ ]` com as notas, `PROXIMA_VERSAO.md`, `frontend.md`, `menu.md` e `GEMINI.md` (19.736 bytes). `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. Testes próprios fora do repositório (jsdom, API simulada): 41 novos passaram, e os 199 das tarefas anteriores foram repetidos e passaram. Há mudanças no `Backend/` (CFG-058), de outra tarefa, não revisadas.
-- **Para o PO decidir (não são correções):**
-  - Os dois avisos dos favoritos (limite de 5 e erro ao salvar) usam outro componente e ficaram sem a borda, como o Executor avisou.
-  - Na configuração fiscal, o Enter na senha do certificado vai para o Salvar, que não envia o certificado: é preciso clicar em "Confirmar Envio". Segue a regra da tarefa, mas pode confundir.
-- **Para o teste do usuário (não verificado no navegador):** aparência dos avisos nos dois temas e do bloco de favoritos; dica ao trocar de aba e corte do nome da empresa perto de 768 px; setas no tipo de pessoa; Tab até os botões na pergunta do CEP; Enter no login, nas telas de senha e na busca.
+### Resumo Revisor: rodada 1 (27/12/2026): APROVADO
+- **CFG-058, campo e validação:** de acordo. Máscara e regra iguais às de Clientes e Fornecedores; digitado em minúsculas ou colado com pontuação, vai sem pontuação e em maiúsculas. Dígito errado e Matriz sem CNPJ são barrados no campo; vinculada sem CNPJ passa. Empresa antiga com CNPJ inválido abre com o valor atual e dá o erro ao salvar.
+- **CFG-058, erro da API:** "CNPJ já está em uso" aparece no campo ao criar, ao editar e na primeira empresa; os nomes dos campos conferem com os do backend. Com a gravação recusada, o logo pendente não é enviado e continua selecionado.
+- **CFG-058, lista e certificado:** CNPJ com máscara na tabela e nos cartões; a busca acha com ou sem pontuação, em minúsculas, em parte e pelo nome, e só pontuação não traz nada. Certificado com letras diferentes diverge; com o mesmo CNPJ, confere.
+- **VND-004:** de acordo em Clientes e em Fornecedores. O erro fica do segundo e-mail em diante, sem diferenciar maiúsculas nem espaços nas pontas; trocar qualquer um dos dois resolve, e os IDs dos contatos se mantêm. Telefone fixo repetido é aceito, e celular repetido continua barrado.
+- **Corrigido junto pelo Executor:** devolver a promessa da gravação nas duas telas que criam empresa. É necessário para o erro no campo e cabe na tarefa; o envio repetido durante a gravação cria uma empresa só.
+- **Conferido também:** escopo, `BACKLOG.md` em `[ ]` com as notas, `PROXIMA_VERSAO.md`, `CLAUDE.md`, `frontend.md` e `GEMINI.md` (19.657 bytes). `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. Testes próprios fora do repositório (jsdom, API simulada): 41 novos passaram, e os 244 das tarefas anteriores foram repetidos e passaram. Há mudanças no `Backend/` (VND-003 e VND-004), de outra tarefa, não revisadas.
+- **Aviso, sem correção pedida:** a mensagem "CNPJ é obrigatório" que fica no campo depois de escolher um vínculo, citada pelo Executor, já era assim e não impede salvar.
+- **Para o teste do usuário (não verificado no navegador nem com a API real):** cadastro, lista e busca de Empresas no computador e no celular; CNPJ de outra empresa, ao criar e ao editar; certificado de verdade; e-mail repetido em Clientes e em Fornecedores.
 
-### Resumo Executor: rodada 2 (26/12/2026)
-- **R1.1:** corrigido. O Enter repetido (tecla segurada) no botão Salvar é ignorado; um Enter novo nele continua gravando, e os outros botões não mudam. A correção não ficou no `handleKeyDown`, mas num ouvinte de teclado no documento, dentro do `KeyboardForm`: o "Salvar cidade" fica no rodapé do modal, fora do `<form>`, e tinha o mesmo problema.
-- **Arquivos alterados:** `components/common/KeyboardForm.tsx` e este arquivo. As linhas do `PROXIMA_VERSAO.md` e do `BACKLOG.md` continuam valendo.
-- **Validação:** `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. 45 testes temporários (jsdom, API simulada, fora do repositório) passaram: os 43 da rodada 1 e 2 novos, da tecla repetida no Salvar do formulário e no do modal da cidade. Um dos antigos falhou uma vez, porque o modal pegou o foco no meio do teste; o teste passou a esperar a janela abrir, sem mudança no código, e passou em duas execuções.
-- **Não verificado:** segurar o Enter num navegador de verdade.
+### Resumo PO: rodada 1 (27/12/2026): LIBERADA PARA TESTE
+- **Conferido:** resumos e código. `pnpm build` passou e `pnpm lint` ficou com 0 erros. A mensagem "CNPJ é obrigatório" que fica até salvar de novo está aceita.
+- **Antes de testar:** fechar as janelas dos serviços e rodar o `run_services.bat`.
+- **Roteiro, no computador:**
+  1. Nova empresa com `12.abc.345/01de-35`, digitado em minúsculas: fica em maiúsculas e com máscara, salva e aparece assim na lista.
+  2. CNPJ com o último dígito errado: barrado no campo. Matriz sem CNPJ: barrada. Vinculada sem CNPJ: salva.
+  3. CNPJ de outra empresa, ao criar e ao editar: a mensagem aparece no campo.
+  4. Buscar por `12.ABC`, `12abc` e pelo nome.
+  5. Editar uma empresa antiga: com CNPJ inválido, pede a correção; com válido, salva. Trocar o logo na mesma edição.
+  6. Se houver certificado A1 enviado: "Confere" ou "Diverge" conforme o CNPJ da empresa.
+  7. Cliente e fornecedor com o mesmo e-mail duas vezes, um em maiúsculas: erro no segundo. Trocando, salva. O mesmo telefone fixo duas vezes: aceita.
+  8. O mesmo e-mail em dois clientes: aceita.
+- **Roteiro, no celular:** itens 1, 4 e 7, sem nada rolando de lado.
 
-### Resumo Revisor: rodada 2 (26/12/2026): APROVADO
-- **R1.1:** resolvido. Com a tecla segurada, o Enter repetido no Salvar é ignorado; um Enter novo grava. Vale também para o "Salvar cidade", no rodapé do modal, que a minha revisão da rodada 1 não tinha apontado. Os outros botões e o login não mudam.
-- **O que a correção alterou:** só o `KeyboardForm.tsx`. O ouvinte de teclado age apenas no botão de envio do próprio formulário e sai junto com ele.
-- **Conferido também:** `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. Testes próprios fora do repositório (jsdom, API simulada): 244 passaram, os 240 da rodada 1 e 4 novos, da tecla segurada.
-- **Para o PO decidir:** continuam os dois pontos da rodada 1 (avisos dos favoritos sem a borda e Enter na senha do certificado).
-- **Para o teste do usuário (não verificado no navegador):** segurar o Enter no último campo, no cadastro e no modal da cidade, além dos itens da rodada 1.
-
-### Resumo PO: rodada 2 (26/12/2026): LIBERADA PARA TESTE
-- **Conferido:** resumos, a regra do Enter (`KeyboardForm`), avisos, menu e logo no código. `pnpm build` passou e `pnpm lint` ficou com 0 erros.
-- **Decisões sobre os avisos:** os dois avisos dos favoritos (limite de 5 e erro ao salvar) e o Enter na senha do certificado ficam como estão, salvo pedido do usuário no teste.
-- **Roteiro no computador:**
-  1. Cadastrar um fornecedor só com o teclado: Enter passa por todos os campos e para no Salvar, sem gravar antes. No tipo de pessoa, as setas trocam a opção.
-  2. Segurar o Enter no último campo: não grava. Soltar e apertar de novo no Salvar: grava.
-  3. Ctrl + Enter num campo, numa lista e na observação: salva. Com um campo obrigatório vazio: marca o erro e abre a aba certa.
-  4. Na observação, Enter quebra a linha. Em lista fechada avança; em lista aberta escolhe a opção.
-  5. Cadastrar uma cidade pelo "+": Ctrl + Enter salva só a cidade. Na pergunta do CEP, o Enter não muda o cadastro; com Tab se chega aos botões.
-  6. Repetir rapidamente em Usuários, Empresas, Perfis (dados e permissões) e E-mail.
-  7. Login, troca de senha e busca das listas: Enter como antes.
-  8. A dica aparece na barra de status com um formulário aberto e some na lista.
-  9. Avisos de sucesso e de erro, nos temas claro e escuro.
-  10. Clicar no logo com o menu aberto e recolhido.
-- **Roteiro no celular:**
-  11. Menu: bloco de favoritos com estrela e o título "Menu principal". Sem favoritos, nenhum dos dois.
-  12. O logo leva à tela inicial e fecha o menu, mesmo já estando nela.
-  13. O Enter do teclado do celular avança de campo, e a dica não aparece.
-
-### Resumo PO: rodada 2 (26/12/2026): CONCLUÍDA
-- Testada e aprovada pelo usuário em 26/12/2026, no computador e no celular.
-- **Achado no teste, fora desta tarefa:** o mesmo e-mail é aceito duas vezes na lista de contatos de um cadastro. Virou o VND-004 no `BACKLOG.md`.
+### Resumo PO: rodada 1 (27/12/2026): CONCLUÍDA
+- Testada e aprovada pelo usuário em 27/12/2026, no computador e no celular. O envio do certificado falhou por um defeito do backend, que segue na `TASK_BACKEND.md` (T2.1); a comparação com o CNPJ na tela será conferida junto com ele.

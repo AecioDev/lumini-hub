@@ -101,7 +101,7 @@ export function CompanySelectionGate() {
         <CompanyForm
           submitting={creatingCompany}
           submitLabel="Cadastrar Empresa"
-          onSubmit={(values) => void createCompany(values)}
+          onSubmit={createCompany}
           onCancel={() => setCreating(false)}
         />
         <Button type="link" block style={{ marginTop: 12 }} onClick={handleLogout}>

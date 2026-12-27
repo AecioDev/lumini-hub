@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { companyService } from "@/services/companies/company-service";
 import { getApiErrorMessage } from "@/utils/api-error";
 import { useFeedback } from "@/hooks/useFeedback";
+import { normalizeDocument } from "@/utils/document";
 import type { ApiCompanyDetail } from "@/types/company";
 import type { CompanyFormValues } from "@/schemas/company-schema";
 
@@ -96,7 +97,8 @@ export function EditCompanyPage() {
                     parent_id: company.parent_id,
                     legal_name: company.legal_name,
                     trade_name: company.trade_name,
-                    cnpj: company.cnpj ?? "",
+                    // Empresa antiga pode ter o CNPJ gravado com letras minúsculas.
+                    cnpj: normalizeDocument(company.cnpj ?? ""),
                     is_active: company.is_active,
                   }}
                   submitting={submitting}

@@ -9,6 +9,7 @@ import type { CompanyFormValues } from "@/schemas/company-schema";
 // sem nenhuma empresa — recarrega o usuário e segue o login). O destino pós
 // sucesso é de quem chama, via `onSuccess`; aqui fica só o que é igual nos
 // dois: chamada ao serviço, mapeamento dos campos, feedback e `submitting`.
+// Se a criação falhar, o erro segue para o CompanyForm, que marca os campos.
 export function useCreateCompany(onSuccess: () => void | Promise<void>) {
   const feedback = useFeedback();
   const [submitting, setSubmitting] = useState(false);
@@ -26,7 +27,7 @@ export function useCreateCompany(onSuccess: () => void | Promise<void>) {
       } catch (error) {
         feedback.error(getApiErrorMessage(error, "Erro ao criar empresa."));
         setSubmitting(false);
-        return;
+        throw error;
       }
 
       // A empresa já existe a partir daqui: uma falha do `onSuccess` (ex.:

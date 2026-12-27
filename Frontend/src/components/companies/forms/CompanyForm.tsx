@@ -6,8 +6,11 @@ import type { UploadProps } from "antd";
 import { DeleteOutlined, UploadOutlined } from "@ant-design/icons";
 import { FormField } from "@/components/common/FormField";
 import { KeyboardForm } from "@/components/common/KeyboardForm";
+import { MaskedInput } from "@/components/common/MaskedInput";
 import { companyLogoUrl, companyService } from "@/services/companies/company-service";
-import { getApiErrorMessage } from "@/utils/api-error";
+import { getApiErrorMessage, getApiFieldErrors } from "@/utils/api-error";
+import { normalizeDocument } from "@/utils/document";
+import { maskCNPJ } from "@/utils/masks";
 import { useFeedback } from "@/hooks/useFeedback";
 import { companySchema, type CompanyFormValues } from "@/schemas/company-schema";
 import type { ApiCompany } from "@/types/company";
@@ -16,6 +19,8 @@ const { Text } = Typography;
 
 const ALLOWED_LOGO_TYPES = ["image/png", "image/jpeg", "image/svg+xml"];
 const MAX_LOGO_SIZE = 2 * 1024 * 1024; // 2MB, mesmo limite do backend (CFG-7.1.2)
+
+const FORM_FIELDS: (keyof CompanyFormValues)[] = ["parent_id", "legal_name", "trade_name", "cnpj"];
 
 interface CompanyFormProps {
   initialValues?: CompanyFormValues;
@@ -30,9 +35,10 @@ interface CompanyFormProps {
   /**
    * Salva os dados cadastrais da empresa. Precisa devolver/propagar rejeição
    * em caso de erro — CompanyForm usa isso pra decidir se segue ou não pro
-   * passo de persistir o logo pendente (ver comentário em handleFormSubmit).
+   * passo de persistir o logo pendente e pra marcar os campos com erro (ver
+   * comentário em handleFormSubmit).
    */
-  onSubmit: (values: CompanyFormValues) => void | Promise<void>;
+  onSubmit: (values: CompanyFormValues) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -83,6 +89,7 @@ export function CompanyForm({
   const {
     control,
     handleSubmit,
+    setError,
     watch,
     formState: { errors },
   } = useForm<CompanyFormValues>({
@@ -147,9 +154,13 @@ export function CompanyForm({
   const handleFormSubmit = async (values: CompanyFormValues) => {
     try {
       await onSubmit(values);
-    } catch {
-      // onSubmit já mostrou o próprio erro — não mexe no logo pendente,
-      // usuário pode tentar salvar de novo sem perder a seleção.
+    } catch (error) {
+      // onSubmit já mostrou o próprio erro: aqui só marca os campos. Não mexe
+      // no logo pendente, usuário pode tentar salvar de novo sem perder a seleção.
+      const fieldErrors = getApiFieldErrors(error);
+      for (const field of FORM_FIELDS) {
+        if (fieldErrors[field]) setError(field, { type: "server", message: fieldErrors[field] });
+      }
       return;
     }
 
@@ -212,8 +223,12 @@ export function CompanyForm({
               name="cnpj"
               control={control}
               render={({ field }) => (
-                <Input
+                <MaskedInput
                   {...field}
+                  value={field.value ?? ""}
+                  mask={maskCNPJ}
+                  unmask={normalizeDocument}
+                  aria-label="CNPJ"
                   placeholder={
                     isSubsidiary
                       ? "Deixe em branco se a parte fiscal ficar com a Matriz"

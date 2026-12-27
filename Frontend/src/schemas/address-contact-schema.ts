@@ -26,21 +26,25 @@ export const contactSchema = z
     }
   });
 
+// Tipos que não podem repetir na lista de um cadastro. O telefone fixo pode: duas pessoas no mesmo número.
+const REPEATED_MESSAGES: Partial<Record<z.infer<typeof contactSchema>["type"], string>> = {
+  MOBILE: "Este celular está repetido na lista de contatos",
+  EMAIL: "Este e-mail está repetido na lista de contatos",
+};
+
 export const contactsSchema = z
   .array(contactSchema)
   .min(1, "Informe pelo menos um contato")
   .superRefine((contacts, ctx) => {
     const seen = new Set<string>();
     contacts.forEach(({ type, contact }, index) => {
-      if (type !== "MOBILE" || contact === "") return;
-      if (seen.has(contact)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Este celular está repetido na lista de contatos",
-          path: [index, "contact"],
-        });
+      const message = REPEATED_MESSAGES[type];
+      if (!message || contact === "") return;
+      const key = contact.toLowerCase(); // já sem espaços nas pontas; só muda o e-mail
+      if (seen.has(key)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [index, "contact"] });
       }
-      seen.add(contact);
+      seen.add(key);
     });
   });
 

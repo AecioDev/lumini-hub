@@ -28,7 +28,8 @@ import {
 } from "@/schemas/company-fiscal-config-schema";
 import { getApiErrorMessage } from "@/utils/api-error";
 import { useFeedback } from "@/hooks/useFeedback";
-import { maskDocument, onlyDigits } from "@/utils/masks";
+import { normalizeDocument } from "@/utils/document";
+import { maskDocument } from "@/utils/masks";
 import type { ApiCompanyFiscalConfigDetail } from "@/types/company-fiscal-config";
 
 const { Text } = Typography;
@@ -65,7 +66,7 @@ function certificateDocumentMatch(
   companyCnpj?: string
 ): { matches: boolean; text: string } | null {
   if (!certificateDocument || !companyCnpj) return null;
-  const matches = onlyDigits(certificateDocument) === onlyDigits(companyCnpj);
+  const matches = normalizeDocument(certificateDocument) === normalizeDocument(companyCnpj);
   return {
     matches,
     text: matches ? "Confere com o CNPJ da empresa" : "Diverge do CNPJ cadastrado na empresa",

@@ -34,7 +34,7 @@ export function ContactsFields() {
       setValue(`contacts.${index}.is_primary`, index === primaryIndex)
     );
 
-  // O erro de celular repetido fica no segundo item, mas pode ser resolvido mexendo no primeiro ou
+  // O erro de celular ou e-mail repetido fica no segundo item, mas pode ser resolvido mexendo no primeiro ou
   // removendo-o: confere de novo os itens com erro da tela ("custom"). Os erros vindos da API ("server")
   // ficam até o próprio item ser alterado. O getFieldState lê os erros já nas posições atuais.
   const recheckContacts = (exceptIndex?: number) =>

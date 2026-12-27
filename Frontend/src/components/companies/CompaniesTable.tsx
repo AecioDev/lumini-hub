@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { companyService } from "@/services/companies/company-service";
 import { getApiErrorMessage } from "@/utils/api-error";
+import { normalizeDocument } from "@/utils/document";
+import { maskCNPJ } from "@/utils/masks";
 import { useFeedback } from "@/hooks/useFeedback";
 import type { ApiCompany } from "@/types/company";
 import { ResponsiveTable, RowActionButtons, type RowAction } from "@/components/common/ResponsiveTable";
@@ -68,11 +70,13 @@ export function CompaniesTable() {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return companies;
+    // Com acento ou outro símbolo não é um CNPJ; só pontuação também não, e acharia todos.
+    const cnpjTerm = /^[0-9a-z./\s-]+$/.test(term) ? normalizeDocument(term) : "";
     return companies.filter(
       (c) =>
         c.legal_name.toLowerCase().includes(term) ||
         c.trade_name.toLowerCase().includes(term) ||
-        (c.cnpj ?? "").includes(term)
+        (cnpjTerm !== "" && normalizeDocument(c.cnpj ?? "").includes(cnpjTerm))
     );
   }, [companies, search]);
 
@@ -158,7 +162,7 @@ export function CompaniesTable() {
                   ? company.legal_name
                   : `Vinculada a ${parentName(company) ?? "—"}`}
               </div>
-              {company.cnpj && <div>CNPJ: {company.cnpj}</div>}
+              {company.cnpj && <div>CNPJ: {maskCNPJ(company.cnpj)}</div>}
             </>
           ),
           tags: (company) => (
@@ -187,7 +191,8 @@ export function CompaniesTable() {
           {
             title: "CNPJ",
             dataIndex: "cnpj",
-            render: (cnpj: string | null) => cnpj || <span style={{ opacity: 0.5 }}>—</span>,
+            render: (cnpj: string | null) =>
+              cnpj ? maskCNPJ(cnpj) : <span style={{ opacity: 0.5 }}>—</span>,
           },
           { title: "Tipo", key: "type", render: (_, company) => renderType(company) },
           { title: "Status", key: "status", render: (_, company) => renderStatus(company) },

@@ -19,7 +19,7 @@ export function CreateCompanyPage() {
       <CompanyForm
         submitting={submitting}
         submitLabel="Criar Empresa"
-        onSubmit={(values) => void submit(values)}
+        onSubmit={submit}
         onCancel={() => navigate("/settings/companies")}
       />
     </div>
