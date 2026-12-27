@@ -1,10 +1,10 @@
 # Sprint 1
 
-- **Situação:** Fechada
+- **Situação:** Publicada na versão 2026.6.7.0
 - **Objetivo:** cadastros de clientes e fornecedores completos
 - **Início:** 23/12/2026 (aprovada pelo usuário)
 - **Data prevista do corte:** sem data, o corte é por escopo. Fechada em 27/12/2026, com todos os itens testados pelo usuário
-- **Versão:** definida no release (muda o banco)
+- **Versão:** `2026.6.7.0` (versão do banco 6)
 
 ## Itens
 
