@@ -1,11 +1,22 @@
 package utils
 
 import (
+	"crypto"
+	"crypto/x509"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
-	"golang.org/x/crypto/pkcs12"
+	"lumini-hub/common/pkcs12"
+)
+
+// Motivos de falha na leitura de um certificado. O texto de cada um é o que
+// vai pro usuário; o erro devolvido por ParsePKCS12Certificate traz também o
+// motivo técnico, que é só pro log (use errors.Is pra saber qual foi).
+var (
+	ErrCertificatePassword = errors.New("senha do certificado incorreta")
+	ErrCertificateInvalid  = errors.New("arquivo de certificado inválido ou em formato não aceito")
 )
 
 // CertificateInfo representa os dados extraídos de um certificado digital
@@ -21,16 +32,22 @@ type CertificateInfo struct {
 }
 
 // ParsePKCS12Certificate decodifica um certificado .pfx/.p12 com a senha
-// informada e extrai os dados relevantes. Erros de senha incorreta ou
-// arquivo inválido são reportados de forma genérica — não vaza detalhe
-// críptico de biblioteca pro usuário final.
+// informada e extrai os dados do titular. Lê o formato antigo (SHA-1 com 3DES
+// ou RC2) e o atual (SHA-256 com AES), em DER ou em BER, com ou sem a cadeia
+// da autoridade.
+// A falha é ErrCertificatePassword ou ErrCertificateInvalid, com o motivo
+// técnico junto (sem a senha nem o conteúdo do arquivo).
 func ParsePKCS12Certificate(fileBytes []byte, password string) (*CertificateInfo, error) {
-	_, cert, err := pkcs12.Decode(fileBytes, password)
-	if err != nil {
-		return nil, errors.New("não foi possível ler o certificado: senha incorreta ou arquivo inválido")
+	key, first, others, err := pkcs12.DecodeChain(fileBytes, password)
+	if errors.Is(err, pkcs12.ErrIncorrectPassword) {
+		return nil, fmt.Errorf("%w: %w", ErrCertificatePassword, err)
 	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrCertificateInvalid, err)
+	}
+	cert := certificateOfKey(key, append([]*x509.Certificate{first}, others...))
 	if cert == nil {
-		return nil, errors.New("nenhum certificado encontrado no arquivo")
+		return nil, fmt.Errorf("%w: nenhum dos %d certificados corresponde à chave privada", ErrCertificateInvalid, 1+len(others))
 	}
 
 	name, document := splitICPBrasilSubject(cert.Subject.CommonName)
@@ -40,6 +57,23 @@ func ParsePKCS12Certificate(fileBytes []byte, password string) (*CertificateInfo
 		NotBefore:       cert.NotBefore,
 		NotAfter:        cert.NotAfter,
 	}, nil
+}
+
+// certificateOfKey devolve o certificado que corresponde à chave privada (o do
+// titular), ou nil. A ordem no arquivo não diz qual é: o da autoridade pode vir
+// antes.
+func certificateOfKey(key any, certs []*x509.Certificate) *x509.Certificate {
+	signer, ok := key.(crypto.Signer)
+	if !ok {
+		return nil
+	}
+	for _, cert := range certs {
+		public, ok := cert.PublicKey.(interface{ Equal(crypto.PublicKey) bool })
+		if ok && public.Equal(signer.Public()) {
+			return cert
+		}
+	}
+	return nil
 }
 
 // splitICPBrasilSubject separa o padrão comum de certificados e-CNPJ/e-CPF

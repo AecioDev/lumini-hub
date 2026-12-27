@@ -8,9 +8,10 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.2.2
 	github.com/joho/godotenv v1.5.1
 	golang.org/x/crypto v0.56.0
+	golang.org/x/text v0.41.0
 	gorm.io/driver/postgres v1.5.11
 	gorm.io/gorm v1.30.0
-	golang.org/x/text v0.41.0
+	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
 
 require (

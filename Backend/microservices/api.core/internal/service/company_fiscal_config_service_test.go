@@ -1,8 +1,11 @@
 package service
 
 import (
+	"bytes"
 	"errors"
+	"log"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,11 +114,28 @@ func TestFiscal_CertificadoA1(t *testing.T) {
 		t.Fatalf("lendo o certificado de teste: %v", err)
 	}
 
-	// senha errada e arquivo que não é um certificado: erro no campo "password", sem detalhe interno
+	// senha errada e arquivo que não é um certificado: cada um no seu campo, sem detalhe interno na
+	// mensagem. O motivo técnico vai para o log, sem a senha nem o conteúdo do arquivo.
+	var registro bytes.Buffer
+	log.SetOutput(&registro)
+	defer log.SetOutput(os.Stderr)
 	_, err = fiscal.SetCertificate(cfg.ID, arquivo, "senha-errada")
-	exigeErroNoCampo(t, err, "password")
+	if msg := exigeErroNoCampo(t, err, "password"); msg != "senha do certificado incorreta" {
+		t.Errorf("senha errada: mensagem = %q", msg)
+	}
 	_, err = fiscal.SetCertificate(cfg.ID, []byte("isto não é um pfx"), senhaCertificado)
-	exigeErroNoCampo(t, err, "password")
+	if msg := exigeErroNoCampo(t, err, "certificate"); msg != "arquivo de certificado inválido ou em formato não aceito" {
+		t.Errorf("arquivo inválido: mensagem = %q", msg)
+	}
+	log.SetOutput(os.Stderr)
+	if n := strings.Count(registro.String(), "[certificado]"); n != 2 || !strings.Contains(registro.String(), "pkcs12: ") {
+		t.Errorf("log = %q, quer o motivo técnico das 2 falhas", registro.String())
+	}
+	for _, segredo := range []string{"senha-errada", senhaCertificado, "isto não é"} {
+		if strings.Contains(registro.String(), segredo) {
+			t.Errorf("o log não pode ter %q: %s", segredo, registro.String())
+		}
+	}
 
 	// o certificado não pode ter sido gravado por causa das tentativas que falharam
 	if semCert, _ := fiscal.GetByCompanyID(matriz); semCert.HasCertificate {
@@ -155,5 +175,40 @@ func TestFiscal_CertificadoA1(t *testing.T) {
 	}
 	if len(gravada.CertificateFile) != len(arquivo) {
 		t.Errorf("arquivo gravado com %d bytes, quer %d", len(gravada.CertificateFile), len(arquivo))
+	}
+}
+
+// Certificado em BER, que vários programas gravam (o de teste foi feito em common/pkcs12, com tudo em
+// BER): é lido, e o arquivo gravado é o original, sem conversão.
+func TestFiscal_CertificadoEmBER(t *testing.T) {
+	uow := newTestUow(t)
+	fiscal := NewCompanyFiscalConfigService(uow, chaveDeTeste)
+	matriz := criarMatriz(t, NewCompanyService(uow), "Matriz", "11111111000191")
+	cfg, err := fiscal.CreateCompanyFiscalConfig(domain.CreateCompanyFiscalConfigRequest{CompanyID: matriz, TaxRegime: "SIMPLES"})
+	if err != nil {
+		t.Fatalf("criar: %v", err)
+	}
+	arquivo, err := os.ReadFile("testdata/certificado_ber.pfx")
+	if err != nil {
+		t.Fatalf("lendo o certificado de teste: %v", err)
+	}
+
+	_, err = fiscal.SetCertificate(cfg.ID, arquivo, "senha-errada")
+	if msg := exigeErroNoCampo(t, err, "password"); msg != "senha do certificado incorreta" {
+		t.Errorf("senha errada: mensagem = %q", msg)
+	}
+	_, err = fiscal.SetCertificate(cfg.ID, arquivo[:len(arquivo)/2], "senha-ficticia")
+	exigeErroNoCampo(t, err, "certificate")
+
+	dto, err := fiscal.SetCertificate(cfg.ID, arquivo, "senha-ficticia")
+	if err != nil {
+		t.Fatalf("SetCertificate: %v", err)
+	}
+	if dto.CertificateSubjectName != "TITULAR" {
+		t.Errorf("titular = %q, quer TITULAR", dto.CertificateSubjectName)
+	}
+	gravada, err := uow.CompanyFiscalConfigs().FindByID(cfg.ID)
+	if err != nil || !bytes.Equal(gravada.CertificateFile, arquivo) {
+		t.Errorf("o arquivo gravado deveria ser o original (%v)", err)
 	}
 }

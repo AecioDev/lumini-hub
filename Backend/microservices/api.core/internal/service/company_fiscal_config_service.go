@@ -1,6 +1,9 @@
 package service
 
 import (
+	"errors"
+	"log"
+
 	"lumini-hub/api.core/internal/domain"
 	"lumini-hub/api.core/internal/repository"
 	"lumini-hub/api.core/internal/validator"
@@ -132,8 +135,14 @@ func (s *CompanyFiscalConfigService) SetCertificate(id uint, fileBytes []byte, p
 
 	certInfo, err := utils.ParsePKCS12Certificate(fileBytes, password)
 	if err != nil {
+		// o motivo técnico fica só no log, sem a senha nem o conteúdo do arquivo
+		log.Printf("[certificado] configuração fiscal %d: %v", id, err)
 		var validationErrors validator.ValidationErrors
-		validationErrors.AddError("password", err.Error())
+		if errors.Is(err, utils.ErrCertificatePassword) {
+			validationErrors.AddError("password", utils.ErrCertificatePassword.Error())
+		} else {
+			validationErrors.AddError("certificate", utils.ErrCertificateInvalid.Error())
+		}
 		return nil, validationErrors
 	}
 

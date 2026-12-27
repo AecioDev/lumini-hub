@@ -1,7 +1,7 @@
 # Tarefa de backend: CNPJ com letras em Empresas e ajustes em Clientes e Fornecedores
 
 - **Sprint:** 1
-- **Situação:** Correções do teste (rodada 2)
+- **Situação:** Concluída (rodada 4)
 - **IDs:** CFG-058 (rodada 1, aprovado e em commit `1257c7b`); VND-004 e VND-003 (rodada 2, na seção "Incluído na rodada 2")
 - **Escrita em:** 26/12/2026
 - **Áreas:** `.claude/rules/backend.md` e `.claude/rules/banco.md`
@@ -151,3 +151,96 @@ Ao terminar: linha do CFG-058 (backend) no `PROXIMA_VERSAO.md` e a nota `(backen
   - **Log do servidor:** nas falhas de leitura, registrar o motivo técnico, sem a senha nem o conteúdo do arquivo. Conferir que a senha também não vai para o `system_logs`.
   - **Testes:** com certificados fictícios, gerados no próprio teste ou em `testdata`: formato antigo e atual, cada um com e sem cadeia; cadeia com a autoridade antes do titular; senha errada nos dois formatos; arquivo que não é certificado. Nunca usar certificado ou senha reais.
   - Sem mudança de banco, rota ou tela. Linha no `PROXIMA_VERSAO.md`, em correções.
+
+### Resumo Executor: rodada 3 (27/12/2026)
+- **T2.1, feito:** o certificado A1 é lido nos formatos antigo e atual, com ou sem a cadeia.
+  - **Titular:** é o certificado que corresponde à chave privada, em qualquer posição do arquivo. Se nenhum corresponder, o arquivo é recusado.
+  - **Mensagens:** as duas pedidas, em `password` e em `certificate`. A tela já mostra o texto que a API devolve.
+  - **Log:** cada falha grava `[certificado] configuração fiscal N:` com o motivo técnico, sem a senha nem o conteúdo do arquivo.
+  - **`system_logs`:** conferido, sem alteração no código. A rota do certificado não guarda conteúdo; entrou um teste que garante isso.
+- **Biblioteca:** `software.sslmate.com/src/go-pkcs12` v0.8.0 no lugar de `golang.org/x/crypto/pkcs12`. Licença BSD de 3 cláusulas; é a continuação da anterior, que está congelada, e só depende do `golang.org/x/crypto`, já usado.
+- **Arquivos alterados:** `common/utils/certificate.go`, `common/go.mod` e `go.sum`, `api.core/internal/service/company_fiscal_config_service.go`; testes em `certificate_test.go`, `company_fiscal_config_service_test.go` (arquivo inválido passa a apontar `certificate`) e `common/middlewares/logger_test.go`; `PROXIMA_VERSAO.md` e `BACKLOG.md`.
+- **Validação:** `go build work` e `go vet work` sem erros. Testes de todos os módulos do `go.work`, um processo por módulo em paralelo: 203 aprovados e nenhum ignorado; os de banco **rodaram** em Postgres descartável. O `main.go` dos quatro serviços compila sozinho, em pasta temporária.
+- **Conferência extra, fora do repositório:** lidos também arquivos fictícios gerados pelo OpenSSL (antigo e atual, com e sem cadeia) e pelo Windows, porque nos testes a mesma biblioteca gera e lê.
+- **Não verificado / avisos:**
+  - O arquivo real do usuário não foi examinado. Se ainda for recusado, a linha `[certificado]` na janela do `api.core` diz o motivo.
+  - Limite da biblioteca: arquivo em codificação BER, incomum, continua recusado, agora como formato não aceito.
+  - `run_services.bat compilar` não foi executado, para não interferir nos serviços do usuário.
+  - Dependência nova: a primeira compilação em outra máquina, inclusive no servidor, precisa de internet para baixá-la.
+
+### Resumo Revisor: rodada 3 (27/12/2026): APROVADO
+- **Titular com cadeia:** o certificado é escolhido pela chave pública igual à da chave privada do arquivo, em qualquer posição. Nome, documento e vencimento saem só dele; sem correspondência, o arquivo é recusado, e nunca se usa o da autoridade.
+- **Mensagens:** as duas pedidas, em `password` e em `certificate`, sem detalhe técnico na resposta. A tela atual mostra o texto da API sem precisar mudar.
+- **Log:** só o ID da configuração e o motivo técnico. Li as mensagens de erro da biblioteca: nenhuma inclui a senha. A rota não guarda conteúdo no `system_logs`, e há teste para isso.
+- **Biblioteca:** licença BSD de 3 cláusulas confirmada. Exige Go 1.26, que o `go.work` e o `Dockerfile.backend` já usam. A anterior saiu do código.
+- **Conferência própria, fora do projeto:** arquivos fictícios do OpenSSL com chave RSA (os testes usam só ECDSA), nos formatos antigo e atual, com e sem cadeia: titular certo nos quatro, senha errada reconhecida em todos e arquivo sem chave privada recusado.
+- **Validação:** `go build work` e `go vet work` sem erros; o `main.go` dos quatro serviços compila sozinho; 203 testes aprovados e nenhum ignorado, um processo por módulo em paralelo, com os de banco **rodando** em Postgres temporário. Swagger regerado fora do projeto, igual ao do repositório.
+- **Escopo:** sem mudança de banco, rota ou tela; `PROXIMA_VERSAO.md` e `BACKLOG.md` corretos.
+- **Não verificado:** o arquivo real do usuário, `run_services.bat compilar` e a imagem Docker.
+- **Para o roteiro do teste:** rodar o `run_services.bat` de novo e reenviar o certificado A1. Se for recusado, a linha `[certificado]` na janela do `api.core` traz o motivo, sem a senha.
+
+### Resumo PO: rodada 3 (27/12/2026): LIBERADA PARA TESTE
+- **Conferido:** resumos, leitura do certificado, mensagens e log. `go vet work` e `go test work` passaram aqui, com os testes de banco ignorados (sem `TEST_DATABASE_URL`); os de certificado rodaram e passaram.
+- **Para o release:** a dependência nova é baixada na primeira compilação do servidor, que precisa de internet.
+- **Roteiro:**
+  1. Fechar as janelas dos serviços e rodar o `run_services.bat`.
+  2. Empresas, editar, aba fiscal: enviar o certificado com a senha certa. Grava e mostra titular, documento e vencimento da empresa, não da autoridade.
+  3. A tela diz "Confere" se o documento for o CNPJ da empresa, ou "Diverge" se não for.
+  4. Enviar de novo com a senha errada: "senha do certificado incorreta", e o certificado gravado continua.
+  5. Enviar outro arquivo qualquer renomeado para `.pfx`: "arquivo de certificado inválido ou em formato não aceito".
+  6. Se o certificado certo ainda for recusado: copiar a linha `[certificado]` da janela do `api.core`, que não traz a senha.
+
+### Resumo PO: rodada 3 (27/12/2026): CORREÇÕES DO TESTE
+- **Testado pelo usuário:** um certificado real foi enviado e gravado. Um segundo, também real, é recusado.
+- **T3.1** O segundo certificado devolve "arquivo de certificado inválido ou em formato não aceito" → deve ser lido e gravado. Motivo no log: `pkcs12: error reading P12 data: asn1: syntax error: indefinite length found (not DER)`. O arquivo está em codificação BER, o limite avisado na rodada 3; não é incomum na prática, porque já apareceu no segundo certificado testado.
+  - **Cuidado, visto pelo PO no código da biblioteca (`getSafeContents`):** a senha é conferida por um resumo (MAC) calculado sobre os bytes originais da parte interna, e só depois essa parte é interpretada, também em DER. Converter só a parte de fora pode falhar de novo na de dentro; converter tudo antes muda os bytes e faz a senha certa parecer errada. O conteúdo já decifrado também pode vir em BER.
+  - **Caminho sugerido, não testado:** converter BER em DER em cada etapa da leitura, depois de conferir o MAC sobre os bytes originais. Isso pede uma cópia pequena da parte de leitura da biblioteca dentro de `common/`, com a licença BSD e o aviso de origem, ou outra biblioteca que já leia BER. O Executor escolhe e justifica; se a cópia for o caminho, a dependência sai do `go.mod`, se ficar sem uso.
+  - **Conversor seguro:** o arquivo vem de fora. Limitar a profundidade e o tamanho, e devolver erro, nunca `panic` nem laço sem fim, com arquivo truncado ou malformado.
+  - **O arquivo gravado continua o original**, sem conversão.
+  - **Não muda:** DER como hoje, escolha do titular pela chave privada, as duas mensagens e o log sem a senha.
+  - **Testes, com certificados fictícios:** BER só por fora, por dentro também e no conteúdo decifrado, com o texto binário dividido em pedaços; formatos antigo e atual; com e sem cadeia; senha errada em BER dá "senha do certificado incorreta"; truncado e malformado dão arquivo inválido. Conferir ao menos um arquivo BER com um programa independente, como o OpenSSL, para provar que é válido.
+  - Se não for viável com segurança, parar e explicar no resumo, em vez de entregar uma leitura parcial.
+
+### Resumo Executor: rodada 4 (27/12/2026)
+- **T3.1, feito:** o certificado em BER é lido, com o BER por fora, na parte interna e no conteúdo decifrado, inclusive com o texto binário em pedaços.
+- **Caminho escolhido:** cópia só da parte de leitura da `go-pkcs12` v0.8.0 em `common/pkcs12`, com a licença BSD e a origem. A biblioteca só lê DER e não oferece separados a conferência da senha e o resto da leitura; não achei motivo para trocar por outra. As diferenças estão listadas no topo de `pkcs12.go`.
+- **Cuidado do MAC:** a conversão acontece por camada, no momento de interpretar cada uma, e nunca mexe no conteúdo de um texto binário, só junta os pedaços. Por isso a senha é conferida sobre os bytes originais da parte interna, e só depois ela é convertida.
+- **Segurança:** no máximo 1 MB por arquivo, 32 níveis e 5 milhões de iterações da senha. O último limite não foi pedido: sem ele, um arquivo malformado podia prender o servidor por minutos, também na versão anterior.
+- **Arquivo gravado:** continua o original, com teste.
+- **Dependência:** `go-pkcs12` continua no `go.mod`, usada só nos testes, para gerar os arquivos e comparar. Não entra mais nos executáveis.
+- **Arquivos:** novos em `common/pkcs12/` (`ber.go` e `ber_test.go` são nossos; o resto é a cópia) e `testdata/certificado_ber.pfx` (fictício); alterados `common/utils/certificate.go`, `company_fiscal_config_service_test.go`, `CLAUDE.md`, `GEMINI.md` e `PROXIMA_VERSAO.md`. O `BACKLOG.md` já trazia a nota do T3.1.
+- **Testes novos:** 40 arquivos (4 formatos, com e sem cadeia, 5 combinações de DER e BER), cada um com senha certa e errada; truncamento em todos os pontos; malformados; iterações demais; e o serviço com um BER.
+- **Validação:** `go build work` e `go vet work` sem erros; 209 testes aprovados e nenhum ignorado, um processo por módulo em paralelo, com os de banco **rodando** em Postgres descartável; o `main.go` dos quatro serviços compila sozinho. Teste com entradas aleatórias no conversor: 1,6 milhão de execuções em 30 s, sem falha.
+- **OpenSSL, como programa independente:** leu os 30 arquivos dos formatos que a versão instalada (3.2) conhece, 24 deles em BER. Os outros 10 usam PBMAC1, que ela não lê nem em DER.
+- **Não verificado / avisos:**
+  - O certificado real recusado não foi examinado. Se ainda falhar, a linha `[certificado]` na janela do `api.core` traz o motivo.
+  - O certificado em si e a chave RSA dentro do envelope PKCS#8 precisam estar em DER, como é o usual.
+  - Correção de segurança na biblioteca original não chega sozinha à cópia: precisa ser trazida à mão.
+  - `run_services.bat compilar` não foi executado, para não interferir nos serviços do usuário.
+
+### Resumo Revisor: rodada 4 (27/12/2026): APROVADO
+- **Senha em BER:** o MAC é calculado sobre os bytes originais da parte interna; a conversão só junta os pedaços do texto binário, sem interpretar o conteúdo, e a parte interna só é convertida depois da conferência. Senha certa lê, e senha errada ou vazia dá "senha do certificado incorreta".
+- **Truncado ou malformado:** tamanhos conferidos antes de cada corte, sem estouro de inteiro, com limite de 1 MB, 32 níveis e 5 milhões de iterações. Em teste próprio, cerca de 890 mil arquivos alterados ao acaso não causaram `panic`, e o mais lento levou 10 ms. Aninhamento sem fim, tamanho gigante e 1 MB de elementos vazios são recusados em até 13 ms. No limite de iterações, a leitura leva de 2 a 3 s.
+- **Cópia e licença:** comparei com a `go-pkcs12` v0.8.0 original: `LICENSE` idêntico, avisos de autoria mantidos e origem e mudanças descritas em `pkcs12.go`. Além do descrito ali, só saiu código de gravação ou sem uso. A biblioteca original ficou só nos testes e não entra no executável do `api.core`.
+- **OpenSSL:** leu o `certificado_ber.pfx` do projeto e confirmou que ele usa tamanho indefinido e binário em pedaços. A biblioteca original recusa esse arquivo com o mesmo erro do log do usuário.
+- **Não mudou:** arquivos DER, titular pela chave privada, mensagens e log. O arquivo gravado continua o original, com teste.
+- **Validação:** `go build work` e `go vet work` sem erros; o `main.go` dos quatro serviços compila sozinho; 209 testes aprovados e nenhum ignorado, um processo por módulo em paralelo, com os de banco **rodando** em Postgres temporário. Swagger regerado fora do projeto, igual ao do repositório. Documentação correta (`GEMINI.md` com 19.708 bytes).
+- **Não verificado:** o segundo certificado real, `run_services.bat compilar` e a imagem Docker.
+- **Para o PO decidir (não impede o teste):**
+  - a cópia não recebe sozinha as correções de segurança da original; sugiro um item no `BACKLOG.md` para conferi-la de tempos em tempos;
+  - a licença BSD pede o aviso junto também na distribuição do executável. Só importa se o programa compilado for entregue a terceiros.
+- **Para o roteiro do teste:** rodar o `run_services.bat` de novo, enviar o certificado que era recusado e reenviar o que já era aceito.
+
+### Resumo PO: rodada 4 (27/12/2026): LIBERADA PARA TESTE
+- **Conferido:** resumos e o conversor de BER, com os limites. `go vet work` e `go test work` passaram aqui, com os testes de banco ignorados (sem `TEST_DATABASE_URL`).
+- **Decisão sobre o aviso:** acompanhar as correções de segurança da biblioteca original virou o CFG-069 no `BACKLOG.md`.
+- **Roteiro:**
+  1. Fechar as janelas dos serviços e rodar o `run_services.bat`.
+  2. Enviar o certificado original que era recusado: grava e mostra titular, documento e vencimento da empresa.
+  3. Reenviar o que já era aceito: continua funcionando.
+  4. Senha errada com o segundo certificado: "senha do certificado incorreta", e o gravado continua.
+  5. Arquivo qualquer renomeado para `.pfx`: "arquivo de certificado inválido ou em formato não aceito".
+  6. Se ainda for recusado: copiar a linha `[certificado]` da janela do `api.core`.
+
+### Resumo PO: rodada 4 (27/12/2026): CONCLUÍDA
+- Testada e aprovada pelo usuário em 27/12/2026, com os dois certificados reais.

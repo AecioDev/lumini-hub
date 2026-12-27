@@ -38,7 +38,7 @@ pnpm lint     # eslint .
 
 ## Arquitetura do backend (`Backend/go.work`)
 
-- **`common/`**: `config`, `database` (GORM/Postgres), `dbversion` (versão e migrações SQL), `middlewares` (JWT, RBAC, `LoggerMiddleware`, `ServiceAuthMiddleware`, `RateLimitByIP`), `mail` (SMTP + templates `go:embed`), `internalmail`, `repository` (`Repository[T]`/`GormRepository[T]`), `utils` (JWT, bcrypt, `response.go`, paginação, RBAC, `service_token`), `testutil`.
+- **`common/`**: `config`, `database` (GORM/Postgres), `dbversion` (versão e migrações SQL), `middlewares` (JWT, RBAC, `LoggerMiddleware`, `ServiceAuthMiddleware`, `RateLimitByIP`), `mail` (SMTP + templates `go:embed`), `internalmail`, `repository` (`Repository[T]`/`GormRepository[T]`), `utils` (JWT, bcrypt, `response.go`, paginação, RBAC, `service_token`), `pkcs12` (leitura do certificado A1 em DER e BER), `testutil`.
 - **`microservices/api.gateway` (4000)**: única porta de entrada, proxy reverso via `router.NoRoute` e **único** lugar com CORS configurado.
 - **`microservices/api.auth` (4001)**: login/refresh (cookies HTTP-only), usuários, perfis (`Role`), permissões, menu dinâmico, favoritos, recuperação de senha/convites e leitura da auditoria.
 - **`microservices/api.core` (4002)**: empresas (multiempresa matriz/filial, config fiscal, certificado A1, logo), e-mail SMTP (sistema e por empresa), clientes, fornecedores, endereços, contatos, documentos.

@@ -1,6 +1,9 @@
 package middlewares
 
 import (
+	"bytes"
+	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -160,6 +163,33 @@ func TestAuditoria_RotasSemConteudo(t *testing.T) {
 	for _, key := range []string{"changes", "before", "after"} {
 		if _, found := got[0].Details[key]; found {
 			t.Errorf("troca de senha não pode guardar %q", key)
+		}
+	}
+}
+
+// O envio do certificado digital é auditado, mas sem nada do formulário (a senha vai nele) nem da resposta.
+func TestAuditoria_EnvioDeCertificadoSemConteudo(t *testing.T) {
+	var gravados []database.SystemLog
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(auditMiddleware(router, func(entry database.SystemLog) { gravados = append(gravados, entry) }))
+	router.POST("/api/company-fiscal-configs/:id/certificate", responder(200, map[string]any{"id": 5, "certificate_subject_name": "TITULAR"}))
+
+	var form bytes.Buffer
+	w := multipart.NewWriter(&form)
+	w.WriteField("password", "senha-ficticia")
+	w.Close()
+	req := httptest.NewRequest(http.MethodPost, "/api/company-fiscal-configs/5/certificate", &form)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	router.ServeHTTP(httptest.NewRecorder(), req)
+
+	if len(gravados) != 1 {
+		t.Fatalf("registros = %d, quer 1", len(gravados))
+	}
+	texto := fmt.Sprintf("%+v", gravados[0])
+	for _, proibido := range []string{"senha-ficticia", "TITULAR"} {
+		if strings.Contains(texto, proibido) {
+			t.Errorf("a auditoria não pode guardar %q: %s", proibido, texto)
 		}
 	}
 }

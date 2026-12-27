@@ -37,7 +37,7 @@ Login local: o usuário é `admin` e a senha é a que estava em `BOOTSTRAP_ADMIN
 ## Arquitetura do backend
 
 Go Workspace (`Backend/go.work`) com cinco módulos:
-- **`common/`**: pacote compartilhado: `config` (leitura do ambiente), `database` (pool GORM/Postgres), `middlewares` (`AuthMiddleware` com JWT no cookie, `RequirePermission` para RBAC), `utils` (JWT, bcrypt, `response.go`, paginação), `repository` (`Repository[T]` / `GormRepository[T]` genéricos).
+- **`common/`**: pacote compartilhado: `config` (leitura do ambiente), `database` (pool GORM/Postgres), `middlewares` (`AuthMiddleware` com JWT no cookie, `RequirePermission` para RBAC), `utils` (JWT, bcrypt, `response.go`, paginação), `repository` (`Repository[T]` / `GormRepository[T]` genéricos), `pkcs12` (leitura do certificado A1 em DER e BER; cópia adaptada de uma biblioteca, com licença própria).
 - **`microservices/api.gateway`** (porta 4000): única porta de entrada. Faz proxy reverso por prefixo de caminho para os outros serviços e é o **único** lugar onde o CORS é configurado.
 - **`microservices/api.auth`** (porta 4001): usuários, perfis, permissões, itens de menu (árvore dinâmica da barra lateral), login/refresh (cookies HTTP-only).
 - **`microservices/api.core`** (porta 4002): clientes, fornecedores, endereços, contatos, documentos, empresas (multiempresa).
