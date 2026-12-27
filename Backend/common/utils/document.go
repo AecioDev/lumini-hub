@@ -30,16 +30,25 @@ func IsValidCPF(cpf string) bool {
 // IsValidCNPJ confere um CNPJ já normalizado, no formato numérico ou no alfanumérico: 12 letras ou
 // números e 2 dígitos verificadores numéricos. O cálculo é o mesmo nos dois formatos (Receita Federal).
 func IsValidCNPJ(cnpj string) bool {
-	if len(cnpj) != 14 || !IsDigits(cnpj[12:]) || allSameChar(cnpj) {
+	if !hasCNPJFormat(cnpj) || allSameChar(cnpj) {
 		return false
 	}
-	for _, char := range cnpj[:12] {
+	// pesos: 2 a 9 da direita para a esquerda, recomeçando em 2
+	return checkDigit(cnpj[:12], 9) == cnpj[12] && checkDigit(cnpj[:13], 9) == cnpj[13]
+}
+
+// hasCNPJFormat confere só o formato de um CNPJ já normalizado (12 letras ou números e 2 dígitos), sem
+// calcular os dígitos verificadores.
+func hasCNPJFormat(value string) bool {
+	if len(value) != 14 || !IsDigits(value[12:]) {
+		return false
+	}
+	for _, char := range value[:12] {
 		if (char < '0' || char > '9') && (char < 'A' || char > 'Z') {
 			return false
 		}
 	}
-	// pesos: 2 a 9 da direita para a esquerda, recomeçando em 2
-	return checkDigit(cnpj[:12], 9) == cnpj[12] && checkDigit(cnpj[:13], 9) == cnpj[13]
+	return true
 }
 
 // checkDigit calcula o dígito verificador pelo módulo 11, com pesos a partir de 2, da direita para a

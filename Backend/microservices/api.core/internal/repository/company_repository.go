@@ -19,7 +19,6 @@ type CompanyRepository interface {
 	commonrepo.Repository[domain.Company]
 	FindByID(id uint) (*domain.Company, error) // Sobrescreve para incluir preloads
 	FindByCNPJ(cnpj string) (*domain.Company, error)
-	ExistsByCNPJ(cnpj string) (bool, error)
 	ExistsByCNPJExcept(cnpj string, id uint) (bool, error)
 	CountByParentID(parentID uint) (int64, error)
 }
@@ -62,14 +61,8 @@ func (r *GormCompanyRepository) FindByCNPJ(cnpj string) (*domain.Company, error)
 	return &company, nil
 }
 
-// ExistsByCNPJ verifica se existe uma empresa com o CNPJ especificado
-func (r *GormCompanyRepository) ExistsByCNPJ(cnpj string) (bool, error) {
-	var count int64
-	err := r.GetDB().Model(&domain.Company{}).Where("cnpj = ?", cnpj).Count(&count).Error
-	return count > 0, err
-}
-
 // ExistsByCNPJExcept verifica se existe uma empresa com o CNPJ especificado, exceto a de ID informado
+// (0 na criação, quando ainda não há ID)
 func (r *GormCompanyRepository) ExistsByCNPJExcept(cnpj string, id uint) (bool, error) {
 	var count int64
 	err := r.GetDB().Model(&domain.Company{}).Where("cnpj = ? AND id != ?", cnpj, id).Count(&count).Error

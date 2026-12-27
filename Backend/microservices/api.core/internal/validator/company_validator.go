@@ -57,28 +57,42 @@ func (v *CompanyValidator) validateParent(parentID *uint, selfID uint) error {
 	}
 }
 
+// validateCNPJ confere o CNPJ de uma empresa, na criação (selfID 0) e na
+// edição, e acrescenta o que estiver errado em errs. O CNPJ precisa chegar
+// normalizado (utils.NormalizeDocument, aplicado no CompanyService).
+//
+// Só é obrigatório pra quem é Matriz (sem parent_id) — uma empresa vinculada
+// pode não ter CNPJ próprio quando a responsabilidade fiscal fica com a
+// Matriz (caso real do usuário, decidido 2026-09-05: ela existe só pra
+// personalizar relatórios, logo/endereço etc.).
+func (v *CompanyValidator) validateCNPJ(errs *ValidationErrors, cnpj string, parentID *uint, selfID uint) error {
+	if cnpj == "" {
+		if parentID == nil {
+			errs.AddError("cnpj", "CNPJ é obrigatório para a empresa Matriz")
+		}
+		return nil
+	}
+	if !utils.IsValidCNPJ(cnpj) {
+		errs.AddError("cnpj", "CNPJ inválido")
+		return nil
+	}
+
+	exists, err := v.companyRepo.ExistsByCNPJExcept(cnpj, selfID)
+	if err != nil {
+		return err
+	}
+	if exists {
+		errs.AddError("cnpj", "CNPJ já está em uso")
+	}
+	return nil
+}
+
 // ValidateForCreation valida os dados para criação de uma empresa
 func (v *CompanyValidator) ValidateForCreation(req domain.CreateCompanyRequest) error {
 	var errors ValidationErrors
 
-	cnpj := utils.RemoveMask(req.CNPJ)
-
-	// CNPJ só é obrigatório pra quem é Matriz (sem parent_id) — uma empresa
-	// vinculada pode não ter CNPJ próprio quando a responsabilidade fiscal
-	// fica com a Matriz (caso real do usuário, decidido 2026-09-05: ela
-	// existe só pra personalizar relatórios, logo/endereço etc.).
-	if req.ParentID == nil && cnpj == "" {
-		errors.AddError("cnpj", "CNPJ é obrigatório para a empresa Matriz")
-	}
-
-	if cnpj != "" {
-		exists, err := v.companyRepo.ExistsByCNPJ(cnpj)
-		if err != nil {
-			return err
-		}
-		if exists {
-			errors.AddError("cnpj", "CNPJ já está em uso")
-		}
+	if err := v.validateCNPJ(&errors, req.CNPJ, req.ParentID, 0); err != nil {
+		return err
 	}
 
 	// ParentID nulo = esta empresa é (mais) uma Matriz — "Matriz" aqui
@@ -114,27 +128,12 @@ func (v *CompanyValidator) ValidateForUpdate(id uint, req domain.UpdateCompanyRe
 		return errors
 	}
 
-	cnpj := utils.RemoveMask(req.CNPJ)
-
 	// UpdateCompanyRequest é sempre o estado completo desejado (o frontend
-	// manda parent_id/cnpj atuais, não um patch parcial) — mesmo cálculo
-	// de obrigatoriedade do CNPJ que em ValidateForCreation.
-	if req.ParentID == nil && cnpj == "" {
-		errors.AddError("cnpj", "CNPJ é obrigatório para a empresa Matriz")
-	}
-
-	currentCNPJ := ""
-	if company.CNPJ != nil {
-		currentCNPJ = *company.CNPJ
-	}
-	if cnpj != "" && cnpj != currentCNPJ {
-		exists, err := v.companyRepo.ExistsByCNPJExcept(cnpj, id)
-		if err != nil {
-			return err
-		}
-		if exists {
-			errors.AddError("cnpj", "CNPJ já está em uso")
-		}
+	// manda parent_id/cnpj atuais, não um patch parcial), por isso a mesma
+	// conferência da criação. Vale também para o CNPJ que não mudou: empresa
+	// antiga com CNPJ inválido só é salva de novo depois de corrigida.
+	if err := v.validateCNPJ(&errors, req.CNPJ, req.ParentID, id); err != nil {
+		return err
 	}
 
 	if req.ParentID != nil {

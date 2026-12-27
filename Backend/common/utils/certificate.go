@@ -46,13 +46,16 @@ func ParsePKCS12Certificate(fileBytes []byte, password string) (*CertificateInfo
 // da ICP-Brasil ("RAZAO SOCIAL:12345678000199") em nome e documento. Se o
 // certificado não seguir esse padrão, devolve o nome inteiro e documento
 // vazio — nunca falha por causa disso, é só um extra pro usuário conferir.
+// O documento sai normalizado (o CNPJ pode ter letras) e só o formato é
+// conferido, não o dígito verificador.
 func splitICPBrasilSubject(commonName string) (name string, document string) {
 	idx := strings.LastIndex(commonName, ":")
 	if idx == -1 {
 		return commonName, ""
 	}
-	doc := commonName[idx+1:]
-	if len(doc) != 11 && len(doc) != 14 { // nem CPF (11) nem CNPJ (14)
+	doc := NormalizeDocument(commonName[idx+1:])
+	isCPF := len(doc) == 11 && IsDigits(doc)
+	if !isCPF && !hasCNPJFormat(doc) {
 		return commonName, ""
 	}
 	return commonName[:idx], doc

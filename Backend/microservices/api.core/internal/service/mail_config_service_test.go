@@ -127,7 +127,7 @@ func TestEmail_LigadoExigeServidorRemetenteESenha(t *testing.T) {
 
 func TestEmail_EmpresaUsaAPropriaDepoisAMatrizDepoisOSistema(t *testing.T) {
 	svc, empresas, _ := novoServicoEmail(t)
-	matriz := criarMatriz(t, empresas, "Matriz", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz", "11111111000191")
 	filha := filial(t, empresas, matriz, "Filial")
 
 	if _, err := svc.SaveSystemEmail(sistema(smtpLigado("sistema.com")), 1); err != nil {
@@ -177,8 +177,8 @@ func TestEmail_EmpresaUsaAPropriaDepoisAMatrizDepoisOSistema(t *testing.T) {
 
 func TestEmail_NuncaCaiEmEmpresaForaDoGrupo(t *testing.T) {
 	svc, empresas, _ := novoServicoEmail(t)
-	grupoA := criarMatriz(t, empresas, "Grupo A", "11111111000111")
-	grupoB := criarMatriz(t, empresas, "Grupo B", "22222222000122")
+	grupoA := criarMatriz(t, empresas, "Grupo A", "11111111000191")
+	grupoB := criarMatriz(t, empresas, "Grupo B", "22222222000191")
 	filhaA := filial(t, empresas, grupoA, "Filial A")
 
 	// Só o grupo B tem e-mail; o sistema está vazio.
@@ -202,7 +202,7 @@ func TestEmail_NuncaCaiEmEmpresaForaDoGrupo(t *testing.T) {
 
 func TestEmail_EnvioDeTesteUsaConfiguracaoEfetivaEPropagaFalha(t *testing.T) {
 	svc, empresas, fake := novoServicoEmail(t)
-	matriz := criarMatriz(t, empresas, "Matriz", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz", "11111111000191")
 	if _, err := svc.SaveCompanyEmail(matriz, smtpLigado("matriz.com")); err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestEmail_EnderecoDoSistemaEhValidadoENormalizado(t *testing.T) {
 
 func TestEmail_RedefinicaoDeSenhaMontaLinkEUsaOServidorDaEmpresa(t *testing.T) {
 	svc, empresas, fake := novoServicoEmail(t)
-	matriz := criarMatriz(t, empresas, "Matriz Ltda", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz Ltda", "11111111000191")
 	if _, err := svc.SaveCompanyEmail(matriz, smtpLigado("matriz.com")); err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestEmail_RedefinicaoDeSenhaMontaLinkEUsaOServidorDaEmpresa(t *testing.T) {
 
 func TestEmail_ConviteDeUsuarioMontaLinkComInviteEUsaOServidorDaEmpresa(t *testing.T) {
 	svc, empresas, fake := novoServicoEmail(t)
-	matriz := criarMatriz(t, empresas, "Matriz Ltda", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz Ltda", "11111111000191")
 	if _, err := svc.SaveCompanyEmail(matriz, smtpLigado("matriz.com")); err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +314,7 @@ func TestEmail_ConviteDeUsuarioMontaLinkComInviteEUsaOServidorDaEmpresa(t *testi
 
 func TestEmail_DadosDeAcessoSaemComLinkDeLoginESenhaProvisoria(t *testing.T) {
 	svc, empresas, fake := novoServicoEmail(t)
-	matriz := criarMatriz(t, empresas, "Matriz Ltda", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz Ltda", "11111111000191")
 	if _, err := svc.SaveCompanyEmail(matriz, smtpLigado("matriz.com")); err != nil {
 		t.Fatal(err)
 	}

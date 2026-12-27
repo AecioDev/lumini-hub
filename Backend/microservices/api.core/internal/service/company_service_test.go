@@ -27,22 +27,22 @@ func TestEmpresa_MatrizExigeCNPJ(t *testing.T) {
 	exigeErroNoCampo(t, err, "cnpj")
 }
 
-func TestEmpresa_CNPJGravadoSoComDigitosEUnico(t *testing.T) {
+func TestEmpresa_CNPJGravadoSemPontuacaoEUnico(t *testing.T) {
 	s := NewCompanyService(newTestUow(t))
 
-	c, err := s.CreateCompany(domain.CreateCompanyRequest{LegalName: "Alfa Ltda", CNPJ: "12.345.678/0001-99"}, 1)
+	c, err := s.CreateCompany(domain.CreateCompanyRequest{LegalName: "Alfa Ltda", CNPJ: "12.345.678/0001-95"}, 1)
 	if err != nil {
 		t.Fatalf("criar: %v", err)
 	}
-	if c.CNPJ == nil || *c.CNPJ != "12345678000199" {
-		t.Fatalf("CNPJ gravado = %v, quer só os dígitos 12345678000199", c.CNPJ)
+	if c.CNPJ == nil || *c.CNPJ != "12345678000195" {
+		t.Fatalf("CNPJ gravado = %v, quer 12345678000195, sem pontuação", c.CNPJ)
 	}
 	if !c.IsActive {
 		t.Error("empresa nova deveria nascer ativa")
 	}
 
 	// o mesmo CNPJ, mascarado ou não, é duplicidade
-	for _, repetido := range []string{"12345678000199", "12.345.678/0001-99"} {
+	for _, repetido := range []string{"12345678000195", "12.345.678/0001-95"} {
 		_, err = s.CreateCompany(domain.CreateCompanyRequest{LegalName: "Outra Ltda", CNPJ: repetido}, 1)
 		if msg := exigeErroNoCampo(t, err, "cnpj"); msg != "CNPJ já está em uso" {
 			t.Errorf("mensagem = %q", msg)
@@ -75,7 +75,7 @@ func TestEmpresa_VinculoComEmpresaInexistenteOuCiclo(t *testing.T) {
 	_, err := s.CreateCompany(domain.CreateCompanyRequest{ParentID: uintPtr(9999), LegalName: "Filial Órfã"}, 1)
 	exigeErroNoCampo(t, err, "parent_id")
 
-	a := criarMatriz(t, s, "Empresa A", "11111111000111")
+	a := criarMatriz(t, s, "Empresa A", "11111111000191")
 	b, err := s.CreateCompany(domain.CreateCompanyRequest{ParentID: &a, LegalName: "Empresa B"}, 1)
 	if err != nil {
 		t.Fatalf("criar B: %v", err)
@@ -86,13 +86,13 @@ func TestEmpresa_VinculoComEmpresaInexistenteOuCiclo(t *testing.T) {
 	}
 
 	// ela mesma como pai
-	_, err = s.UpdateCompany(a, domain.UpdateCompanyRequest{ParentID: &a, LegalName: "Empresa A", CNPJ: "11111111000111", IsActive: true}, 1)
+	_, err = s.UpdateCompany(a, domain.UpdateCompanyRequest{ParentID: &a, LegalName: "Empresa A", CNPJ: "11111111000191", IsActive: true}, 1)
 	if msg := exigeErroNoCampo(t, err, "parent_id"); msg != "uma empresa não pode ser vinculada a ela mesma" {
 		t.Errorf("mensagem = %q", msg)
 	}
 
 	// A -> C fecha o ciclo A <- B <- C
-	_, err = s.UpdateCompany(a, domain.UpdateCompanyRequest{ParentID: &c.ID, LegalName: "Empresa A", CNPJ: "11111111000111", IsActive: true}, 1)
+	_, err = s.UpdateCompany(a, domain.UpdateCompanyRequest{ParentID: &c.ID, LegalName: "Empresa A", CNPJ: "11111111000191", IsActive: true}, 1)
 	if msg := exigeErroNoCampo(t, err, "parent_id"); msg != "vínculo formaria um ciclo entre empresas" {
 		t.Errorf("mensagem = %q", msg)
 	}
@@ -100,16 +100,18 @@ func TestEmpresa_VinculoComEmpresaInexistenteOuCiclo(t *testing.T) {
 
 func TestEmpresa_AlterarCNPJ(t *testing.T) {
 	s := NewCompanyService(newTestUow(t))
-	a := criarMatriz(t, s, "Empresa A", "11111111000111")
-	criarMatriz(t, s, "Empresa B", "22222222000122")
+	a := criarMatriz(t, s, "Empresa A", "11111111000191")
+	criarMatriz(t, s, "Empresa B", "22222222000191")
 
 	// o próprio CNPJ, mascarado, não é duplicidade
-	if _, err := s.UpdateCompany(a, domain.UpdateCompanyRequest{LegalName: "Empresa A Nova", CNPJ: "11.111.111/0001-11", IsActive: true}, 2); err != nil {
+	if _, err := s.UpdateCompany(a, domain.UpdateCompanyRequest{LegalName: "Empresa A Nova", CNPJ: "11.111.111/0001-91", IsActive: true}, 2); err != nil {
 		t.Fatalf("manter o próprio CNPJ: %v", err)
 	}
 	// o de outra empresa é
-	_, err := s.UpdateCompany(a, domain.UpdateCompanyRequest{LegalName: "Empresa A", CNPJ: "22.222.222/0001-22", IsActive: true}, 2)
-	exigeErroNoCampo(t, err, "cnpj")
+	_, err := s.UpdateCompany(a, domain.UpdateCompanyRequest{LegalName: "Empresa A", CNPJ: "22.222.222/0001-91", IsActive: true}, 2)
+	if msg := exigeErroNoCampo(t, err, "cnpj"); msg != "CNPJ já está em uso" {
+		t.Errorf("mensagem = %q", msg)
+	}
 
 	// matriz não pode ficar sem CNPJ ao editar
 	_, err = s.UpdateCompany(a, domain.UpdateCompanyRequest{LegalName: "Empresa A", IsActive: true}, 2)
@@ -127,13 +129,13 @@ func TestEmpresa_AlterarCNPJ(t *testing.T) {
 		t.Errorf("CreatedBy = %+v, quer 1", detalhe.CreatedBy)
 	}
 
-	_, err = s.UpdateCompany(9999, domain.UpdateCompanyRequest{LegalName: "Fantasma", CNPJ: "33333333000133", IsActive: true}, 2)
+	_, err = s.UpdateCompany(9999, domain.UpdateCompanyRequest{LegalName: "Fantasma", CNPJ: "33333333000191", IsActive: true}, 2)
 	exigeErroNoCampo(t, err, "id")
 }
 
 func TestEmpresa_Exclusao(t *testing.T) {
 	s := NewCompanyService(newTestUow(t))
-	matriz := criarMatriz(t, s, "Matriz", "11111111000111")
+	matriz := criarMatriz(t, s, "Matriz", "11111111000191")
 	filial, err := s.CreateCompany(domain.CreateCompanyRequest{ParentID: &matriz, LegalName: "Filial"}, 1)
 	if err != nil {
 		t.Fatalf("criar filial: %v", err)
@@ -161,7 +163,7 @@ func TestEmpresa_Exclusao(t *testing.T) {
 
 func TestEmpresa_Logo(t *testing.T) {
 	s := NewCompanyService(newTestUow(t))
-	id := criarMatriz(t, s, "Com Logo", "11111111000111")
+	id := criarMatriz(t, s, "Com Logo", "11111111000191")
 
 	if _, _, err := s.GetLogo(id); !errors.Is(err, utils.ErrNotFound) {
 		t.Errorf("sem logo: erro = %v, quer ErrNotFound", err)
@@ -205,11 +207,11 @@ func TestEmpresa_VisibilidadePorUsuario(t *testing.T) {
 	s := NewCompanyService(uow)
 	db := uow.GetDB()
 
-	grupo := criarMatriz(t, s, "Grupo", "11111111000111")
+	grupo := criarMatriz(t, s, "Grupo", "11111111000191")
 	filialA, _ := s.CreateCompany(domain.CreateCompanyRequest{ParentID: &grupo, LegalName: "Filial A"}, 1)
 	netaA1, _ := s.CreateCompany(domain.CreateCompanyRequest{ParentID: &filialA.ID, LegalName: "Neta A1"}, 1)
 	filialB, _ := s.CreateCompany(domain.CreateCompanyRequest{ParentID: &grupo, LegalName: "Filial B"}, 1)
-	outroGrupo := criarMatriz(t, s, "Outro Grupo", "22222222000122")
+	outroGrupo := criarMatriz(t, s, "Outro Grupo", "22222222000191")
 
 	novoUsuario := func(companyID *uint) uint {
 		row := struct{ ID uint }{}
@@ -265,9 +267,130 @@ func TestEmpresa_VisibilidadePorUsuario(t *testing.T) {
 // CFG-050: o CNPJ de uma empresa excluída volta a ficar livre (índice único parcial).
 func TestEmpresa_RecadastroDepoisDaExclusao(t *testing.T) {
 	s := NewCompanyService(newTestUow(t))
-	antiga := criarMatriz(t, s, "Matriz Antiga", "11111111000111")
+	antiga := criarMatriz(t, s, "Matriz Antiga", "11111111000191")
 	if err := s.DeleteCompany(antiga); err != nil {
 		t.Fatalf("excluir: %v", err)
 	}
-	criarMatriz(t, s, "Matriz Nova", "11111111000111")
+	criarMatriz(t, s, "Matriz Nova", "11111111000191")
+}
+
+// CFG-058: CNPJ com letras (novo formato da Receita), nas duas formas de escrita.
+func TestEmpresa_CNPJComLetras(t *testing.T) {
+	const gravado = "12ABC34501DE35" // exemplo da Receita Federal
+	formas := []string{"12.ABC.345/01DE-35", "12.abc.345/01de-35", "12ABC34501DE35", "12abc34501de35"}
+	s := NewCompanyService(newTestUow(t))
+
+	for _, forma := range formas {
+		id := criarMatriz(t, s, "Com Letras", forma)
+		c, err := s.GetCompanyByID(id)
+		if err != nil {
+			t.Fatalf("buscar: %v", err)
+		}
+		if c.CNPJ == nil || *c.CNPJ != gravado {
+			t.Errorf("%q: CNPJ gravado = %v, quer %s", forma, c.CNPJ, gravado)
+		}
+
+		// em outra empresa ativa, é duplicidade em qualquer forma de escrita, ao criar e ao editar
+		outra := criarMatriz(t, s, "Outra", "11222333000181")
+		for _, repetida := range formas {
+			_, err := s.CreateCompany(domain.CreateCompanyRequest{LegalName: "Repetida", CNPJ: repetida}, 1)
+			if msg := exigeErroNoCampo(t, err, "cnpj"); msg != "CNPJ já está em uso" {
+				t.Errorf("criar com %q: mensagem = %q", repetida, msg)
+			}
+			_, err = s.UpdateCompany(outra, domain.UpdateCompanyRequest{LegalName: "Outra", CNPJ: repetida, IsActive: true}, 1)
+			if msg := exigeErroNoCampo(t, err, "cnpj"); msg != "CNPJ já está em uso" {
+				t.Errorf("editar com %q: mensagem = %q", repetida, msg)
+			}
+			// na própria empresa, não
+			salva, err := s.UpdateCompany(id, domain.UpdateCompanyRequest{LegalName: "Com Letras", CNPJ: repetida, IsActive: true}, 1)
+			if err != nil {
+				t.Fatalf("manter o próprio CNPJ como %q: %v", repetida, err)
+			}
+			if salva.CNPJ == nil || *salva.CNPJ != gravado {
+				t.Errorf("editar com %q: CNPJ = %v, quer %s", repetida, salva.CNPJ, gravado)
+			}
+		}
+
+		// excluída, o CNPJ fica livre para a próxima volta
+		for _, excluir := range []uint{id, outra} {
+			if err := s.DeleteCompany(excluir); err != nil {
+				t.Fatalf("excluir: %v", err)
+			}
+		}
+	}
+}
+
+func TestEmpresa_CNPJInvalido(t *testing.T) {
+	s := NewCompanyService(newTestUow(t))
+	matriz := criarMatriz(t, s, "Matriz", "11222333000181")
+
+	for nome, cnpj := range map[string]string{
+		"dígito verificador errado": "11.222.333/0001-82",
+		"dígito errado com letras":  "12.ABC.345/01DE-36",
+		"letra nos dois últimos":    "12ABC34501DEA5",
+		"todos iguais":              "11111111111111",
+		"tamanho errado":            "1122233300018",
+		"CPF":                       "52998224725",
+	} {
+		// a regra vale também para a vinculada, quando ela informa um CNPJ
+		for _, parent := range []*uint{nil, &matriz} {
+			_, err := s.CreateCompany(domain.CreateCompanyRequest{ParentID: parent, LegalName: "Nova", CNPJ: cnpj}, 1)
+			if msg := exigeErroNoCampo(t, err, "cnpj"); msg != "CNPJ inválido" {
+				t.Errorf("criar, %s: mensagem = %q", nome, msg)
+			}
+		}
+		_, err := s.UpdateCompany(matriz, domain.UpdateCompanyRequest{LegalName: "Matriz", CNPJ: cnpj, IsActive: true}, 1)
+		if msg := exigeErroNoCampo(t, err, "cnpj"); msg != "CNPJ inválido" {
+			t.Errorf("editar, %s: mensagem = %q", nome, msg)
+		}
+	}
+
+	c, err := s.GetCompanyByID(matriz)
+	if err != nil || c.CNPJ == nil || *c.CNPJ != "11222333000181" {
+		t.Errorf("depois das recusas: %+v, %v; o CNPJ não podia mudar", c, err)
+	}
+}
+
+// Empresa gravada antes da conferência do dígito verificador: continua funcionando, mas só é salva de
+// novo depois de corrigida, inclusive para desativar.
+func TestEmpresa_AntigaComCNPJInvalido(t *testing.T) {
+	const invalido = "11111111000111"
+	uow := newTestUow(t)
+	s := NewCompanyService(uow)
+	id := criarMatriz(t, s, "Antiga", "11222333000181")
+	if err := uow.GetDB().Exec(`UPDATE companies SET cnpj = ? WHERE id = ?`, invalido, id).Error; err != nil {
+		t.Fatalf("preparar: %v", err)
+	}
+	usuario := struct{ ID uint }{}
+	if err := uow.GetDB().Raw(`INSERT INTO users (company_id) VALUES (NULL) RETURNING id`).Scan(&usuario).Error; err != nil {
+		t.Fatalf("usuário: %v", err)
+	}
+
+	lista, err := s.GetCompanies(usuario.ID)
+	if err != nil || len(lista.Companies) != 1 {
+		t.Fatalf("listar: %+v, %v", lista, err)
+	}
+	if c, err := s.GetCompanyByID(id); err != nil || c.CNPJ == nil || *c.CNPJ != invalido {
+		t.Fatalf("consultar: %+v, %v", c, err)
+	}
+
+	// o logo não passa pela conferência do CNPJ
+	if _, err := s.SetLogo(id, []byte{0x89, 'P', 'N', 'G'}, "image/png"); err != nil {
+		t.Errorf("enviar logo: %v", err)
+	}
+	if _, err := s.ClearLogo(id); err != nil {
+		t.Errorf("remover logo: %v", err)
+	}
+
+	_, err = s.UpdateCompany(id, domain.UpdateCompanyRequest{LegalName: "Antiga", CNPJ: invalido, IsActive: false}, 1)
+	if msg := exigeErroNoCampo(t, err, "cnpj"); msg != "CNPJ inválido" {
+		t.Errorf("mensagem = %q", msg)
+	}
+	c, err := s.UpdateCompany(id, domain.UpdateCompanyRequest{LegalName: "Antiga", CNPJ: "11.111.111/0001-91", IsActive: false}, 1)
+	if err != nil {
+		t.Fatalf("salvar corrigida: %v", err)
+	}
+	if c.IsActive || c.CNPJ == nil || *c.CNPJ != "11111111000191" {
+		t.Errorf("corrigida = %+v", c)
+	}
 }

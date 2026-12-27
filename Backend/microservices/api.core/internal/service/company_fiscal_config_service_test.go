@@ -27,7 +27,7 @@ func novoServicoFiscal(t *testing.T) (*CompanyFiscalConfigService, *CompanyServi
 
 func TestFiscal_CriacaoExigeEmpresaComCNPJ(t *testing.T) {
 	fiscal, empresas := novoServicoFiscal(t)
-	matriz := criarMatriz(t, empresas, "Matriz", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz", "11111111000191")
 	semCNPJ, err := empresas.CreateCompany(domain.CreateCompanyRequest{ParentID: &matriz, LegalName: "Filial Sem CNPJ"}, 1)
 	if err != nil {
 		t.Fatalf("criar filial: %v", err)
@@ -45,7 +45,7 @@ func TestFiscal_CriacaoExigeEmpresaComCNPJ(t *testing.T) {
 
 func TestFiscal_UmaConfiguracaoPorEmpresa(t *testing.T) {
 	fiscal, empresas := novoServicoFiscal(t)
-	matriz := criarMatriz(t, empresas, "Matriz", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz", "11111111000191")
 
 	cfg, err := fiscal.CreateCompanyFiscalConfig(domain.CreateCompanyFiscalConfigRequest{
 		CompanyID: matriz, TaxRegime: "PRESUMIDO", AccountantName: "Contabilidade Silva",
@@ -73,7 +73,7 @@ func TestFiscal_UmaConfiguracaoPorEmpresa(t *testing.T) {
 
 func TestFiscal_Atualizacao(t *testing.T) {
 	fiscal, empresas := novoServicoFiscal(t)
-	matriz := criarMatriz(t, empresas, "Matriz", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz", "11111111000191")
 	cfg, err := fiscal.CreateCompanyFiscalConfig(domain.CreateCompanyFiscalConfigRequest{CompanyID: matriz, TaxRegime: "SIMPLES"})
 	if err != nil {
 		t.Fatalf("criar: %v", err)
@@ -100,7 +100,7 @@ func TestFiscal_CertificadoA1(t *testing.T) {
 	uow := newTestUow(t)
 	fiscal := NewCompanyFiscalConfigService(uow, chaveDeTeste)
 	empresas := NewCompanyService(uow)
-	matriz := criarMatriz(t, empresas, "Matriz", "11111111000111")
+	matriz := criarMatriz(t, empresas, "Matriz", "11111111000191")
 	cfg, err := fiscal.CreateCompanyFiscalConfig(domain.CreateCompanyFiscalConfigRequest{CompanyID: matriz, TaxRegime: "SIMPLES"})
 	if err != nil {
 		t.Fatalf("criar: %v", err)

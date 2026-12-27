@@ -41,16 +41,15 @@ func NewCompanyService(uow repository.UnitOfWork) *CompanyService {
 	}
 }
 
-// normalizedCNPJ limpa a máscara do CNPJ e devolve nil se ficar vazio —
-// CNPJ é *string (nullable), não string vazia, pra várias empresas sem
+// nullableCNPJ devolve nil para um CNPJ (já normalizado) vazio — CNPJ é
+// *string (nullable), não string vazia, pra várias empresas sem
 // CNPJ (vinculadas cuja parte fiscal fica com a Matriz) não colidirem no
 // índice único (NULL nunca é igual a NULL pro Postgres).
-func normalizedCNPJ(raw string) *string {
-	cleaned := utils.RemoveMask(raw)
-	if cleaned == "" {
+func nullableCNPJ(cnpj string) *string {
+	if cnpj == "" {
 		return nil
 	}
-	return &cleaned
+	return &cnpj
 }
 
 // GetCompanies retorna as empresas visíveis pro usuário requisitante (sem
@@ -118,6 +117,8 @@ func (s *CompanyService) GetCompanyByID(id uint) (*domain.ApiCompanyDetail, erro
 
 // CreateCompany cria uma nova empresa sob transação atômica do Unit of Work
 func (s *CompanyService) CreateCompany(req domain.CreateCompanyRequest, userID uint) (*domain.ApiCompany, error) {
+	// validado, comparado e gravado sempre sem pontuação e com letras maiúsculas
+	req.CNPJ = utils.NormalizeDocument(req.CNPJ)
 	if err := s.validator.ValidateForCreation(req); err != nil {
 		return nil, err
 	}
@@ -126,7 +127,7 @@ func (s *CompanyService) CreateCompany(req domain.CreateCompanyRequest, userID u
 		ParentID:    req.ParentID,
 		LegalName:   req.LegalName,
 		TradeName:   req.TradeName,
-		CNPJ:        normalizedCNPJ(req.CNPJ),
+		CNPJ:        nullableCNPJ(req.CNPJ),
 		IsActive:    true,
 		CreatedByID: &userID,
 	}
@@ -144,6 +145,7 @@ func (s *CompanyService) CreateCompany(req domain.CreateCompanyRequest, userID u
 
 // UpdateCompany atualiza uma empresa existente sob transação do Unit of Work
 func (s *CompanyService) UpdateCompany(id uint, req domain.UpdateCompanyRequest, userID uint) (*domain.ApiCompany, error) {
+	req.CNPJ = utils.NormalizeDocument(req.CNPJ)
 	if err := s.validator.ValidateForUpdate(id, req); err != nil {
 		return nil, err
 	}
@@ -159,7 +161,7 @@ func (s *CompanyService) UpdateCompany(id uint, req domain.UpdateCompanyRequest,
 	company.ParentID = req.ParentID
 	company.LegalName = req.LegalName
 	company.TradeName = req.TradeName
-	company.CNPJ = normalizedCNPJ(req.CNPJ)
+	company.CNPJ = nullableCNPJ(req.CNPJ)
 	company.IsActive = req.IsActive
 	company.UpdatedByID = &userID
 
