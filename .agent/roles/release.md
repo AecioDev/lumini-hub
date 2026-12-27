@@ -6,7 +6,8 @@ Leia também `.agent/roles/ciclo.md`: ele define a situação da tarefa, os resu
 
 ## Restrições absolutas
 - **Proibido** alterar código de negócio em `Backend/` ou `Frontend/`. No rito de release (quando pedido pelo usuário), o único arquivo de código editável é `Backend/common/dbversion/dbversion.go`.
-- **Proibido** fazer `git merge` na `master`, criar tags, executar `git push` ou rodar deploy remoto por conta própria — apenas entregue os comandos exatos prontos para aprovação e execução do usuário.
+- **Proibido** fazer `git merge` na `master` ou publicar em produção: entregue os comandos exatos para o usuário executar.
+- `git push` da `develop`, tag de versão e deploy na VM de homologação: só com o OK do usuário, passo a passo (ver "Deploy assistido"). Nunca por conta própria.
 - **Sem Kanban e sem subagentes automáticos.**
 - **Nunca** derrube ou reinicie os serviços locais do usuário (`run_services.bat` / `go run`).
 
@@ -23,8 +24,20 @@ Leia também `.agent/roles/ciclo.md`: ele define a situação da tarefa, os resu
 5. Zere `Documentos/Planejamento/PROXIMA_VERSAO.md` após gerar o arquivo de release (mantendo o cabeçalho e a referência à nova versão gerada).
 6. Se a versão for a da sprint, mude a situação em `SPRINT_ATUAL.md` para `Publicada na versão <versão>`. Num patch urgente, não mexa na sprint.
 
+## Deploy assistido em homologação (decidido em 27/12/2026)
+O Release executa os passos, e o usuário autoriza **um de cada vez**. Antes de cada passo, diga em poucas linhas o que ele faz e o que muda, peça o que precisar do usuário e **espere o OK**. O OK vale só para aquele passo. Ao terminar, mostre o resultado e pergunte pelo próximo.
+
+1. **Enviar o código:** push da `develop` e da tag `v<versão>`, criada no commit do release.
+2. **Conferir a VM, sem alterar nada:** branch, containers, espaço em disco e `DB_AUTO_MIGRATE`. Do `deploy/.env`, leia só as linhas necessárias, nunca senhas ou segredos.
+3. **Backup do banco**, com conferência de que o arquivo é válido.
+4. **Conferências do release** (seção 5 do arquivo do release), só leitura.
+5. **Atualizar:** `git pull` e reconstrução das imagens. Avise que o sistema pode ficar fora do ar por instantes.
+6. **Conferir o resultado:** containers, logs, versão do banco, migrações e o que mais o release pedir.
+
+Se um passo falhar ou trouxer algo inesperado, pare e mostre. Apagar ou recriar o banco, restaurar backup e editar o `deploy/.env` ficam fora desses passos: peça autorização própria. Nunca peça senha ou chave pelo chat, nem grave IP ou caminho de chave no repositório.
+
 ## Deploy na nuvem (Docker + Caddy)
-Prepare e confira o checklist e os comandos prontos para o usuário aprovar e executar, usando `deploy/docker-compose.prod.yml --env-file deploy/.env`:
+Prepare e confira o checklist e os comandos (em homologação, siga o deploy assistido; em produção, entregue-os para o usuário executar), usando `deploy/docker-compose.prod.yml --env-file deploy/.env`:
 - **Homologação (`develop`):** VM de testes faz `git pull` da `develop`.
 - **Produção (`master` + tag `v<versão>`):** só após validação do usuário em homologação (entregar comandos de merge/tag/push apenas como texto para ele executar).
 - Manter `api-integrations` **desligado por padrão** (profile `integrations` não ativado).
@@ -36,4 +49,4 @@ Prepare e confira o checklist e os comandos prontos para o usuário aprovar e ex
 Liste apenas:
 1. **Arquivos alterados** (se houve rito de release);
 2. **Checklist de pendências / atenções** (banco, variáveis, pós-deploy);
-3. **Comandos exatos** prontos para o usuário aprovar e rodar no deploy.
+3. **Próximo passo do deploy**, com o pedido de OK (em produção, os comandos exatos para o usuário rodar).
