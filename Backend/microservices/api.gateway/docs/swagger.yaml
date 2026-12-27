@@ -1,41 +1,5 @@
 basePath: /api
 definitions:
-  domain.Address:
-    properties:
-      city:
-        allOf:
-        - $ref: '#/definitions/domain.City'
-        description: Associação com a cidade
-      city_id:
-        description: Relacionamento com City
-        type: integer
-      complement:
-        type: string
-      createdAt:
-        type: string
-      customer_id:
-        type: integer
-      deletedAt:
-        $ref: '#/definitions/gorm.DeletedAt'
-      id:
-        type: integer
-      is_primary:
-        type: boolean
-      neighborhood:
-        type: string
-      number:
-        description: 'vazio: endereço sem número'
-        type: string
-      street:
-        type: string
-      supplier_id:
-        type: integer
-      updatedAt:
-        type: string
-      zip_code:
-        description: CEP com 8 dígitos
-        type: string
-    type: object
   domain.AddressRequest:
     properties:
       city_id:
@@ -392,13 +356,13 @@ definitions:
     properties:
       addresses:
         items:
-          $ref: '#/definitions/domain.Address'
+          $ref: '#/definitions/domain.ApiAddress'
         type: array
       company_name:
         type: string
       contacts:
         items:
-          $ref: '#/definitions/domain.Contact'
+          $ref: '#/definitions/domain.ApiContact'
         type: array
       created_at:
         type: string
@@ -421,13 +385,13 @@ definitions:
     properties:
       addresses:
         items:
-          $ref: '#/definitions/domain.Address'
+          $ref: '#/definitions/domain.ApiAddress'
         type: array
       company_name:
         type: string
       contacts:
         items:
-          $ref: '#/definitions/domain.Contact'
+          $ref: '#/definitions/domain.ApiContact'
         type: array
       created_at:
         type: string
@@ -442,6 +406,8 @@ definitions:
       is_active:
         type: boolean
       last_name:
+        type: string
+      notes:
         type: string
       person_type:
         type: string
@@ -648,29 +614,6 @@ definitions:
     - current_password
     - new_password
     type: object
-  domain.City:
-    properties:
-      createdAt:
-        type: string
-      deletedAt:
-        $ref: '#/definitions/gorm.DeletedAt'
-      ibge_code:
-        description: Código IBGE da cidade; vazio se cadastrada à mão sem ele
-        type: string
-      id:
-        type: integer
-      name:
-        type: string
-      state:
-        allOf:
-        - $ref: '#/definitions/domain.State'
-        description: Associação com o estado
-      state_id:
-        description: Relacionamento com State
-        type: integer
-      updatedAt:
-        type: string
-    type: object
   domain.CityFilterRequest:
     properties:
       page_no:
@@ -681,31 +624,6 @@ definitions:
         description: parte do nome, sem diferenciar acentos nem maiúsculas
         type: string
       uf:
-        type: string
-    type: object
-  domain.Contact:
-    properties:
-      contact:
-        type: string
-      createdAt:
-        type: string
-      customer_id:
-        type: integer
-      deletedAt:
-        $ref: '#/definitions/gorm.DeletedAt'
-      id:
-        type: integer
-      is_primary:
-        type: boolean
-      name:
-        description: Um nome para o contato, se for o caso
-        type: string
-      supplier_id:
-        type: integer
-      type:
-        description: PHONE, MOBILE ou EMAIL
-        type: string
-      updatedAt:
         type: string
     type: object
   domain.ContactRequest:
@@ -725,25 +643,6 @@ definitions:
         - PHONE
         - MOBILE
         - EMAIL
-        type: string
-    type: object
-  domain.Country:
-    properties:
-      bacen_code:
-        description: Código Bacen do país
-        type: string
-      createdAt:
-        type: string
-      deletedAt:
-        $ref: '#/definitions/gorm.DeletedAt'
-      id:
-        type: integer
-      name:
-        type: string
-      phone_code:
-        description: Código telefônico internacional
-        type: string
-      updatedAt:
         type: string
     type: object
   domain.CreateCityRequest:
@@ -840,13 +739,24 @@ definitions:
     type: object
   domain.CreateSupplierRequest:
     properties:
+      addresses:
+        items:
+          $ref: '#/definitions/domain.AddressRequest'
+        type: array
       company_name:
         maxLength: 100
         type: string
+      contacts:
+        description: pelo menos um
+        items:
+          $ref: '#/definitions/domain.ContactRequest'
+        type: array
       document_number:
+        description: CPF opcional (F), CNPJ obrigatório (J)
         maxLength: 20
         type: string
       first_name:
+        description: nome fantasia na pessoa jurídica
         maxLength: 100
         type: string
       is_active:
@@ -858,11 +768,13 @@ definitions:
         maxLength: 255
         type: string
       person_type:
+        enum:
+        - F
+        - J
         type: string
     required:
-    - document_number
+    - contacts
     - first_name
-    - is_active
     - person_type
     type: object
   domain.CreateUserRequest:
@@ -1116,32 +1028,6 @@ definitions:
         maxItems: 5
         type: array
     type: object
-  domain.State:
-    properties:
-      country:
-        allOf:
-        - $ref: '#/definitions/domain.Country'
-        description: Associação com o país
-      country_id:
-        description: Relacionamento com Country
-        type: integer
-      createdAt:
-        type: string
-      deletedAt:
-        $ref: '#/definitions/gorm.DeletedAt'
-      ibge_code:
-        description: Código IBGE da UF
-        type: string
-      id:
-        type: integer
-      name:
-        type: string
-      uf:
-        description: 'Sigla do Estado (ex: SP, RJ)'
-        type: string
-      updatedAt:
-        type: string
-    type: object
   domain.SupplierFilterRequest:
     properties:
       company_name:
@@ -1165,6 +1051,10 @@ definitions:
       page_size:
         type: integer
       person_type:
+        type: string
+      search:
+        description: Search procura o texto no nome, sobrenome, razão social, documento
+          e contatos (com ou sem máscara).
         type: string
     type: object
   domain.UpdateCompanyFiscalConfigRequest:
@@ -1252,29 +1142,31 @@ definitions:
     type: object
   domain.UpdateSupplierRequest:
     properties:
-      adresses_ids:
+      addresses:
         items:
-          type: integer
+          $ref: '#/definitions/domain.AddressRequest'
         type: array
       company_name:
         maxLength: 100
         type: string
-      contacts_ids:
+      contacts:
+        description: |-
+          As listas enviadas substituem as atuais: item com id é atualizado, sem id é criado, e o que não
+          veio é excluído. Sem `addresses` no JSON, os endereços ficam como estão; lista vazia remove todos.
         items:
-          type: integer
+          $ref: '#/definitions/domain.ContactRequest'
         type: array
       document_number:
+        description: CPF opcional (F), CNPJ obrigatório (J)
         maxLength: 20
         type: string
-      documents_ids:
-        description: Relacionamentos
-        items:
-          type: integer
-        type: array
       first_name:
+        description: nome fantasia na pessoa jurídica
         maxLength: 100
         type: string
       is_active:
+        description: 'Sem `binding:"required"` de propósito: num bool, "required"
+          recusa false e impediria desativar.'
         type: boolean
       last_name:
         maxLength: 100
@@ -1282,10 +1174,15 @@ definitions:
       notes:
         maxLength: 255
         type: string
+      person_type:
+        enum:
+        - F
+        - J
+        type: string
     required:
-    - document_number
+    - contacts
     - first_name
-    - is_active
+    - person_type
     type: object
   domain.UpdateUserPermissionsRequest:
     properties:
@@ -1333,14 +1230,6 @@ definitions:
       search:
         maxLength: 100
         type: string
-    type: object
-  gorm.DeletedAt:
-    properties:
-      time:
-        type: string
-      valid:
-        description: Valid is true if Time is not NULL
-        type: boolean
     type: object
   handlers.LoginRequest:
     properties:
@@ -2973,7 +2862,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Cadastra um fornecedor no sistema ERP
+      description: Cadastra um fornecedor com os seus contatos (pelo menos um) e endereços
+        numa única operação
       parameters:
       - description: Dados do Fornecedor
         in: body
@@ -2991,7 +2881,7 @@ paths:
             - $ref: '#/definitions/utils.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/domain.ApiSupplier'
+                  $ref: '#/definitions/domain.ApiSupplierDetail'
               type: object
         "400":
           description: Bad Request
@@ -3014,7 +2904,8 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Realiza soft delete de um fornecedor
+      description: Realiza soft delete de um fornecedor, dos seus contatos e dos seus
+        endereços
       parameters:
       - description: ID do Fornecedor
         in: path
@@ -3087,7 +2978,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Altera dados cadastrais de um fornecedor pelo ID
+      description: Altera um fornecedor pelo ID. As listas de contatos e endereços
+        enviadas substituem as atuais; sem o campo addresses, os endereços não mudam
       parameters:
       - description: ID do Fornecedor
         in: path
@@ -3110,7 +3002,7 @@ paths:
             - $ref: '#/definitions/utils.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/domain.ApiSupplier'
+                  $ref: '#/definitions/domain.ApiSupplierDetail'
               type: object
         "400":
           description: Bad Request

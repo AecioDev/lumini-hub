@@ -114,12 +114,12 @@ func (h *SupplierHandler) GetSupplier(c *gin.Context) {
 
 // CreateSupplier cria um novo fornecedor
 // @Summary      Cria novo fornecedor
-// @Description  Cadastra um fornecedor no sistema ERP
+// @Description  Cadastra um fornecedor com os seus contatos (pelo menos um) e endereços numa única operação
 // @Tags         Fornecedores
 // @Accept       json
 // @Produce      json
 // @Param        supplier  body      domain.CreateSupplierRequest  true  "Dados do Fornecedor"
-// @Success      201       {object}  utils.Response{data=domain.ApiSupplier}
+// @Success      201       {object}  utils.Response{data=domain.ApiSupplierDetail}
 // @Failure      400       {object}  utils.Response
 // @Failure      401       {object}  utils.Response
 // @Failure      500       {object}  utils.Response
@@ -149,13 +149,13 @@ func (h *SupplierHandler) CreateSupplier(c *gin.Context) {
 
 // UpdateSupplier atualiza um fornecedor existente
 // @Summary      Atualiza fornecedor
-// @Description  Altera dados cadastrais de um fornecedor pelo ID
+// @Description  Altera um fornecedor pelo ID. As listas de contatos e endereços enviadas substituem as atuais; sem o campo addresses, os endereços não mudam
 // @Tags         Fornecedores
 // @Accept       json
 // @Produce      json
 // @Param        id        path      int                           true  "ID do Fornecedor"
 // @Param        supplier  body      domain.UpdateSupplierRequest  true  "Novos dados do fornecedor"
-// @Success      200       {object}  utils.Response{data=domain.ApiSupplier}
+// @Success      200       {object}  utils.Response{data=domain.ApiSupplierDetail}
 // @Failure      400       {object}  utils.Response
 // @Failure      401       {object}  utils.Response
 // @Failure      404       {object}  utils.Response
@@ -193,7 +193,7 @@ func (h *SupplierHandler) UpdateSupplier(c *gin.Context) {
 
 // DeleteSupplier exclui um fornecedor pelo ID
 // @Summary      Exclui fornecedor
-// @Description  Realiza soft delete de um fornecedor
+// @Description  Realiza soft delete de um fornecedor, dos seus contatos e dos seus endereços
 // @Tags         Fornecedores
 // @Accept       json
 // @Produce      json

@@ -10,6 +10,7 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 - **Muda o banco** (VND-001, CFG-040): colunas novas `contact.is_primary`, `address.complement` e `address.is_primary`; tamanho definido em `contact.contact` e `contact.name` (100), `address.street` (150), `address.number` (20) e `address.neighborhood` (100), pelo `AutoMigrate` do `api.core`. Migração `0003_vnd001_clientes_documento_e_celular.sql`: o documento do cliente continua único, mas vários clientes podem ficar sem documento; o contato deixa de ser único na tabela inteira, e só o celular é único entre clientes.
 - **Muda o banco** (CFG-040, cidades): `city.ibge_code` passa a aceitar vazio, com tamanho 7, e é único só quando preenchido; `city.name` com tamanho 100. Migração `0004_cfg040_cidade_sem_codigo_ibge.sql`, que não altera nem remove cidades.
+- **Muda o banco** (COM-001): o documento do fornecedor continua único, mas vários fornecedores podem ficar sem documento. Migração `0005_com001_fornecedor_sem_documento.sql`, que não altera nenhum fornecedor.
 - **Servidor** (CFG-040): o `api.core` precisa de saída para a internet (HTTPS) até `viacep.com.br`, para a consulta de CEP. Sem ela, só essa consulta falha, com aviso ao usuário.
 
 ## Novidades e melhorias
@@ -19,11 +20,14 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 - **CFG-040 (parte de CEP e geografia):** consulta de CEP (`GET /api/cep/:cep`), que cadastra país, estado e cidade quando faltam. (testado em 23/12/2026)
 - **CFG-040 (cidades, backend):** busca de cidades por nome (sem diferenciar acentos) e UF (`POST /api/cities/filter`) e cadastro rápido com nome, UF e código IBGE opcional (`POST /api/cities`), só com login. A mesma cidade não se repete no estado: a segunda chamada devolve a existente. A consulta de CEP completa o código que faltar e corrige o que foi digitado na cidade errada. (testado em 23/12/2026)
 - **VND-001 (formato dos nomes, backend):** nome e sobrenome da pessoa física, nome do contato e cidade cadastrada à mão são gravados no formato "Maria da Silva"; razão social e nome fantasia ficam como digitados. O mínimo de 3 letras vale para o nome completo ("Bo Li" é aceito). Cadastros antigos se ajustam quando forem salvos de novo. (testado em 23/12/2026)
+- **COM-001 (backend):** o fornecedor é gravado junto com contatos (pelo menos um) e endereços, com um principal em cada lista, e com as mesmas regras do cliente: CPF opcional na pessoa física, CNPJ obrigatório na jurídica (inclusive com letras), tipo de pessoa conferido (CFG-040), formato dos nomes e busca única por nome, razão social, documento ou contato. O celular pode repetir entre fornecedores. Excluir o fornecedor exclui também contatos e endereços. (implementado, aguardando teste)
 
 ## Correções
 
 - **VND-001:** desativar um cliente pela API era recusado; agora funciona. A observação do cliente passa a voltar na consulta. Documento repetido aponta sempre o campo `document_number`. (testado em 23/12/2026)
 - **CFG-040 (subida dos serviços, backend):** o `api.core` podia parar na subida com `não existe a restrição "uni_city_ibge_code"` quando a migração 0004 rodava ao mesmo tempo no `api.auth`. Agora um espera o outro, em qualquer ordem. (testado em 26/12/2026)
+- **COM-001 (backend):** desativar um fornecedor pela API era recusado; agora funciona. A observação volta na consulta, e o documento repetido aponta o campo `document_number`. (implementado, aguardando teste)
+- **COM-001 (formato dos nomes, backend):** iniciais juntas ficam certas em clientes, fornecedores e cidades: "J.R. SOUZA" vira "J.R. Souza", e não mais "J.r. Souza". (implementado, aguardando teste)
 
 ## Interno (não afeta o servidor)
 
@@ -32,3 +36,4 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 - `CLAUDE.md` enxugado: as regras de cada área (backend, RBAC, banco, e-mail, auditoria, menu, frontend, integrações) foram para `.claude/rules/`, carregadas só quando a área é usada. Senha fixa retirada do `README.md`.
 - Tarefas separadas por área: `TASK_BACKEND.md` e `TASK_FRONTEND.md` no lugar do `TASK_ATUAL.md`, com `/executor` e `/revisor` recebendo `backend` ou `frontend`.
 - Ciclo de trabalho no próprio arquivo da tarefa: resumos do Executor, do Revisor e do PO, correções numeradas e situação da tarefa. Sprint em `SPRINT_ATUAL.md` define o corte de cada versão. Regras em `.agent/roles/ciclo.md`.
+- **COM-001:** removido o `Backend/build.bat`, que compilava uma pasta que não existe mais; use `run_services.bat compilar`.

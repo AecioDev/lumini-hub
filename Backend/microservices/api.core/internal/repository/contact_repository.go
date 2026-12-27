@@ -21,6 +21,7 @@ type ContactRepository interface {
 	FindMobileOwners(mobiles []string, exceptCustomerID uint) ([]MobileOwner, error)
 	ReleaseMobiles(ids []uint) error
 	DeleteByCustomerID(customerID uint) error
+	DeleteBySupplierID(supplierID uint) error
 }
 
 // GormContactRepository implementa ContactRepository usando GORM e Generics
@@ -63,4 +64,9 @@ func (r *GormContactRepository) ReleaseMobiles(ids []uint) error {
 // DeleteByCustomerID exclui (soft delete) todos os contatos de um cliente
 func (r *GormContactRepository) DeleteByCustomerID(customerID uint) error {
 	return r.GetDB().Where("customer_id = ?", customerID).Delete(&domain.Contact{}).Error
+}
+
+// DeleteBySupplierID exclui (soft delete) todos os contatos de um fornecedor
+func (r *GormContactRepository) DeleteBySupplierID(supplierID uint) error {
+	return r.GetDB().Where("supplier_id = ?", supplierID).Delete(&domain.Contact{}).Error
 }

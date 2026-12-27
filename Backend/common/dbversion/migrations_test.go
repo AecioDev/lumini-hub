@@ -192,3 +192,45 @@ func TestMigracao0004_CidadeSemCodigoIBGE(t *testing.T) {
 		}
 	}
 }
+
+// COM-001: a 0005 libera vários fornecedores sem documento, e rodar de novo não dá erro.
+func TestMigracao0005_FornecedorSemDocumento(t *testing.T) {
+	body, err := embeddedMigrations.ReadFile("migrations/0005_com001_fornecedor_sem_documento.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := testutil.OpenTestDB(t).Exec(string(body)).Error; err != nil {
+		t.Fatalf("banco vazio: %v", err)
+	}
+
+	db := testutil.OpenTestDB(t)
+	for _, ddl := range []string{
+		`CREATE TABLE suppliers (id serial, document_number varchar(20), deleted_at timestamptz)`,
+		`CREATE UNIQUE INDEX idx_suppliers_document_number ON suppliers (document_number) WHERE deleted_at IS NULL`,
+		`INSERT INTO suppliers (document_number) VALUES ('1'), ('')`,
+		string(body),
+		string(body),
+	} {
+		if err := db.Exec(ddl).Error; err != nil {
+			t.Fatalf("%s: %v", ddl, err)
+		}
+	}
+	for _, step := range []struct {
+		sql string
+		ok  bool
+	}{
+		{`INSERT INTO suppliers (document_number) VALUES (''), ('')`, true},
+		{`INSERT INTO suppliers (document_number) VALUES ('1')`, false},
+		{`UPDATE suppliers SET deleted_at = now() WHERE document_number = '1'`, true},
+		{`INSERT INTO suppliers (document_number) VALUES ('1')`, true},
+	} {
+		if err := db.Exec(step.sql).Error; (err == nil) != step.ok {
+			t.Errorf("%s: erro = %v, quer aceito = %v", step.sql, err, step.ok)
+		}
+	}
+	var n int64
+	db.Raw("SELECT count(*) FROM suppliers").Scan(&n)
+	if n != 5 {
+		t.Errorf("fornecedores = %d, quer 5 (nenhum perdido na migração)", n)
+	}
+}

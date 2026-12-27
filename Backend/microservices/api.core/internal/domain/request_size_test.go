@@ -33,7 +33,7 @@ func TestRequests_ExcessoDeTamanhoEhRecusadoAntesDoBanco(t *testing.T) {
 		return CreateCustomerRequest{FirstName: "Ana", PersonType: "F", DocumentNumber: "52998224725", Contacts: []ContactRequest{{Type: ContactTypeEmail, Contact: "a@b.com"}}}
 	}
 	validSupplier := func() CreateSupplierRequest {
-		return CreateSupplierRequest{FirstName: "Ana", PersonType: "F", DocumentNumber: "52998224725", IsActive: true}
+		return CreateSupplierRequest{FirstName: "Ana", PersonType: "F", DocumentNumber: "52998224725", Contacts: []ContactRequest{{Type: ContactTypeEmail, Contact: "a@b.com"}}}
 	}
 
 	type fieldCase struct {
@@ -85,9 +85,9 @@ func TestRequests_ExcessoDeTamanhoEhRecusadoAntesDoBanco(t *testing.T) {
 	}
 }
 
-// O PUT que desativa um cliente precisa passar pelo bind: com binding "required" no is_active, o
+// O PUT que desativa um cliente ou fornecedor precisa passar pelo bind: com binding "required" no is_active, o
 // validador recusava o false. As listas também são conferidas item a item.
-func TestUpdateCustomerRequest_Bind(t *testing.T) {
+func TestUpdateRequests_Bind(t *testing.T) {
 	base := `"first_name":"Ana","person_type":"F"`
 	contacts := `"contacts":[{"type":"EMAIL","contact":"a@b.com"}]`
 	cases := []struct {
@@ -104,9 +104,13 @@ func TestUpdateCustomerRequest_Bind(t *testing.T) {
 		{"rua longa demais", `{` + base + `,` + contacts + `,"addresses":[{"street":"` + strings.Repeat("a", 151) + `"}]}`, false},
 	}
 	for _, tc := range cases {
-		var req UpdateCustomerRequest
-		if err := binding.JSON.BindBody([]byte(tc.body), &req); (err == nil) != tc.ok {
-			t.Errorf("%s: erro = %v, quer aceito = %v", tc.name, err, tc.ok)
+		for entity, req := range map[string]any{
+			"cliente": &UpdateCustomerRequest{}, "fornecedor": &UpdateSupplierRequest{},
+			"cliente novo": &CreateCustomerRequest{}, "fornecedor novo": &CreateSupplierRequest{},
+		} {
+			if err := binding.JSON.BindBody([]byte(tc.body), req); (err == nil) != tc.ok {
+				t.Errorf("%s, %s: erro = %v, quer aceito = %v", entity, tc.name, err, tc.ok)
+			}
 		}
 	}
 

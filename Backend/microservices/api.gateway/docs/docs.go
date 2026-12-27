@@ -2455,7 +2455,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Cadastra um fornecedor no sistema ERP",
+                "description": "Cadastra um fornecedor com os seus contatos (pelo menos um) e endereços numa única operação",
                 "consumes": [
                     "application/json"
                 ],
@@ -2489,7 +2489,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/domain.ApiSupplier"
+                                            "$ref": "#/definitions/domain.ApiSupplierDetail"
                                         }
                                     }
                                 }
@@ -2658,7 +2658,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Altera dados cadastrais de um fornecedor pelo ID",
+                "description": "Altera um fornecedor pelo ID. As listas de contatos e endereços enviadas substituem as atuais; sem o campo addresses, os endereços não mudam",
                 "consumes": [
                     "application/json"
                 ],
@@ -2699,7 +2699,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/domain.ApiSupplier"
+                                            "$ref": "#/definitions/domain.ApiSupplierDetail"
                                         }
                                     }
                                 }
@@ -2738,7 +2738,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Realiza soft delete de um fornecedor",
+                "description": "Realiza soft delete de um fornecedor, dos seus contatos e dos seus endereços",
                 "consumes": [
                     "application/json"
                 ],
@@ -3567,61 +3567,6 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "domain.Address": {
-            "type": "object",
-            "properties": {
-                "city": {
-                    "description": "Associação com a cidade",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/domain.City"
-                        }
-                    ]
-                },
-                "city_id": {
-                    "description": "Relacionamento com City",
-                    "type": "integer"
-                },
-                "complement": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "customer_id": {
-                    "type": "integer"
-                },
-                "deletedAt": {
-                    "$ref": "#/definitions/gorm.DeletedAt"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "is_primary": {
-                    "type": "boolean"
-                },
-                "neighborhood": {
-                    "type": "string"
-                },
-                "number": {
-                    "description": "vazio: endereço sem número",
-                    "type": "string"
-                },
-                "street": {
-                    "type": "string"
-                },
-                "supplier_id": {
-                    "type": "integer"
-                },
-                "updatedAt": {
-                    "type": "string"
-                },
-                "zip_code": {
-                    "description": "CEP com 8 dígitos",
-                    "type": "string"
-                }
-            }
-        },
         "domain.AddressRequest": {
             "type": "object",
             "properties": {
@@ -4158,7 +4103,7 @@ const docTemplate = `{
                 "addresses": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Address"
+                        "$ref": "#/definitions/domain.ApiAddress"
                     }
                 },
                 "company_name": {
@@ -4167,7 +4112,7 @@ const docTemplate = `{
                 "contacts": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Contact"
+                        "$ref": "#/definitions/domain.ApiContact"
                     }
                 },
                 "created_at": {
@@ -4202,7 +4147,7 @@ const docTemplate = `{
                 "addresses": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Address"
+                        "$ref": "#/definitions/domain.ApiAddress"
                     }
                 },
                 "company_name": {
@@ -4211,7 +4156,7 @@ const docTemplate = `{
                 "contacts": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Contact"
+                        "$ref": "#/definitions/domain.ApiContact"
                     }
                 },
                 "created_at": {
@@ -4233,6 +4178,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "last_name": {
+                    "type": "string"
+                },
+                "notes": {
                     "type": "string"
                 },
                 "person_type": {
@@ -4522,42 +4470,6 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.City": {
-            "type": "object",
-            "properties": {
-                "createdAt": {
-                    "type": "string"
-                },
-                "deletedAt": {
-                    "$ref": "#/definitions/gorm.DeletedAt"
-                },
-                "ibge_code": {
-                    "description": "Código IBGE da cidade; vazio se cadastrada à mão sem ele",
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "state": {
-                    "description": "Associação com o estado",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/domain.State"
-                        }
-                    ]
-                },
-                "state_id": {
-                    "description": "Relacionamento com State",
-                    "type": "integer"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
         "domain.CityFilterRequest": {
             "type": "object",
             "properties": {
@@ -4572,43 +4484,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "uf": {
-                    "type": "string"
-                }
-            }
-        },
-        "domain.Contact": {
-            "type": "object",
-            "properties": {
-                "contact": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "customer_id": {
-                    "type": "integer"
-                },
-                "deletedAt": {
-                    "$ref": "#/definitions/gorm.DeletedAt"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "is_primary": {
-                    "type": "boolean"
-                },
-                "name": {
-                    "description": "Um nome para o contato, se for o caso",
-                    "type": "string"
-                },
-                "supplier_id": {
-                    "type": "integer"
-                },
-                "type": {
-                    "description": "PHONE, MOBILE ou EMAIL",
-                    "type": "string"
-                },
-                "updatedAt": {
                     "type": "string"
                 }
             }
@@ -4637,34 +4512,6 @@ const docTemplate = `{
                         "MOBILE",
                         "EMAIL"
                     ]
-                }
-            }
-        },
-        "domain.Country": {
-            "type": "object",
-            "properties": {
-                "bacen_code": {
-                    "description": "Código Bacen do país",
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "deletedAt": {
-                    "$ref": "#/definitions/gorm.DeletedAt"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "phone_code": {
-                    "description": "Código telefônico internacional",
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
                 }
             }
         },
@@ -4799,21 +4646,35 @@ const docTemplate = `{
         "domain.CreateSupplierRequest": {
             "type": "object",
             "required": [
-                "document_number",
+                "contacts",
                 "first_name",
-                "is_active",
                 "person_type"
             ],
             "properties": {
+                "addresses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.AddressRequest"
+                    }
+                },
                 "company_name": {
                     "type": "string",
                     "maxLength": 100
                 },
+                "contacts": {
+                    "description": "pelo menos um",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.ContactRequest"
+                    }
+                },
                 "document_number": {
+                    "description": "CPF opcional (F), CNPJ obrigatório (J)",
                     "type": "string",
                     "maxLength": 20
                 },
                 "first_name": {
+                    "description": "nome fantasia na pessoa jurídica",
                     "type": "string",
                     "maxLength": 100
                 },
@@ -4829,7 +4690,11 @@ const docTemplate = `{
                     "maxLength": 255
                 },
                 "person_type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "F",
+                        "J"
+                    ]
                 }
             }
         },
@@ -5175,46 +5040,6 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.State": {
-            "type": "object",
-            "properties": {
-                "country": {
-                    "description": "Associação com o país",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/domain.Country"
-                        }
-                    ]
-                },
-                "country_id": {
-                    "description": "Relacionamento com Country",
-                    "type": "integer"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "deletedAt": {
-                    "$ref": "#/definitions/gorm.DeletedAt"
-                },
-                "ibge_code": {
-                    "description": "Código IBGE da UF",
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "uf": {
-                    "description": "Sigla do Estado (ex: SP, RJ)",
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
         "domain.SupplierFilterRequest": {
             "type": "object",
             "properties": {
@@ -5249,6 +5074,10 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "person_type": {
+                    "type": "string"
+                },
+                "search": {
+                    "description": "Search procura o texto no nome, sobrenome, razão social, documento e contatos (com ou sem máscara).",
                     "type": "string"
                 }
             }
@@ -5363,43 +5192,40 @@ const docTemplate = `{
         "domain.UpdateSupplierRequest": {
             "type": "object",
             "required": [
-                "document_number",
+                "contacts",
                 "first_name",
-                "is_active"
+                "person_type"
             ],
             "properties": {
-                "adresses_ids": {
+                "addresses": {
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "$ref": "#/definitions/domain.AddressRequest"
                     }
                 },
                 "company_name": {
                     "type": "string",
                     "maxLength": 100
                 },
-                "contacts_ids": {
+                "contacts": {
+                    "description": "As listas enviadas substituem as atuais: item com id é atualizado, sem id é criado, e o que não\nveio é excluído. Sem ` + "`" + `addresses` + "`" + ` no JSON, os endereços ficam como estão; lista vazia remove todos.",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "$ref": "#/definitions/domain.ContactRequest"
                     }
                 },
                 "document_number": {
+                    "description": "CPF opcional (F), CNPJ obrigatório (J)",
                     "type": "string",
                     "maxLength": 20
                 },
-                "documents_ids": {
-                    "description": "Relacionamentos",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
                 "first_name": {
+                    "description": "nome fantasia na pessoa jurídica",
                     "type": "string",
                     "maxLength": 100
                 },
                 "is_active": {
+                    "description": "Sem ` + "`" + `binding:\"required\"` + "`" + ` de propósito: num bool, \"required\" recusa false e impediria desativar.",
                     "type": "boolean"
                 },
                 "last_name": {
@@ -5409,6 +5235,13 @@ const docTemplate = `{
                 "notes": {
                     "type": "string",
                     "maxLength": 255
+                },
+                "person_type": {
+                    "type": "string",
+                    "enum": [
+                        "F",
+                        "J"
+                    ]
                 }
             }
         },
@@ -5478,18 +5311,6 @@ const docTemplate = `{
                 "search": {
                     "type": "string",
                     "maxLength": 100
-                }
-            }
-        },
-        "gorm.DeletedAt": {
-            "type": "object",
-            "properties": {
-                "time": {
-                    "type": "string"
-                },
-                "valid": {
-                    "description": "Valid is true if Time is not NULL",
-                    "type": "boolean"
                 }
             }
         },

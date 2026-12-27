@@ -7,12 +7,14 @@ import (
 	"lumini-hub/common/utils"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // SupplierRepository define as operações de acesso a dados para fornecedores
 type SupplierRepository interface {
 	commonrepo.Repository[domain.Supplier]
 	FindByID(id uint) (*domain.Supplier, error) // Sobrescreve para incluir preloads
+	LockByID(id uint) error
 	FindByDocument(document string) (*domain.Supplier, error)
 	FindByFilter(filter domain.SupplierFilterRequest, pagination *utils.Pagination) ([]domain.Supplier, error)
 	ExistsByDocument(document string) (bool, error)
@@ -34,7 +36,7 @@ func NewSupplierRepository(db *gorm.DB) SupplierRepository {
 // FindByID busca um fornecedor pelo ID pré-carregando endereços e contatos
 func (r *GormSupplierRepository) FindByID(id uint) (*domain.Supplier, error) {
 	var supplier domain.Supplier
-	err := r.GetDB().Preload("Addresses.City.State.Country").Preload("Contacts").First(&supplier, id).Error
+	err := preloadPersonLists(r.GetDB()).First(&supplier, id).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -42,6 +44,24 @@ func (r *GormSupplierRepository) FindByID(id uint) (*domain.Supplier, error) {
 		return nil, err
 	}
 	return &supplier, nil
+}
+
+// Create grava só a linha do fornecedor: contatos e endereços são gravados pelos próprios repositórios.
+func (r *GormSupplierRepository) Create(supplier *domain.Supplier) error {
+	return r.GetDB().Omit(clause.Associations).Create(supplier).Error
+}
+
+// Update grava só a linha do fornecedor. Sem o Omit, o Save regravaria os contatos e endereços que o
+// FindByID deixou carregados.
+func (r *GormSupplierRepository) Update(supplier *domain.Supplier) error {
+	return r.GetDB().Omit(clause.Associations).Save(supplier).Error
+}
+
+// LockByID trava a linha do fornecedor até o fim da transação, para duas edições simultâneas do mesmo
+// fornecedor não misturarem as listas de contatos e endereços.
+func (r *GormSupplierRepository) LockByID(id uint) error {
+	var ids []uint
+	return r.GetDB().Model(&domain.Supplier{}).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Pluck("id", &ids).Error
 }
 
 // FindByDocument busca um fornecedor pelo documento
@@ -62,6 +82,10 @@ func (r *GormSupplierRepository) FindByFilter(filter domain.SupplierFilterReques
 	var suppliers []domain.Supplier
 
 	query := r.GetDB().Model(&domain.Supplier{})
+
+	if condition, args := personSearchCondition(filter.Search, "contact.supplier_id = suppliers.id"); condition != "" {
+		query = query.Where(condition, args...)
+	}
 
 	// Aplicar filtros dinâmicos se estiverem preenchidos
 	if filter.ID != nil && *filter.ID > 0 {
@@ -93,7 +117,7 @@ func (r *GormSupplierRepository) FindByFilter(filter domain.SupplierFilterReques
 	}
 
 	// Buscar registros com os relacionamentos pré-carregados
-	err = query.Preload("Addresses.City.State.Country").Preload("Contacts").Find(&suppliers).Error
+	err = preloadPersonLists(query).Find(&suppliers).Error
 	if err != nil {
 		return nil, err
 	}

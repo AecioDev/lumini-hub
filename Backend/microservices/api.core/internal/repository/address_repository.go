@@ -12,6 +12,7 @@ import (
 type AddressRepository interface {
 	commonrepo.Repository[domain.Address]
 	DeleteByCustomerID(customerID uint) error
+	DeleteBySupplierID(supplierID uint) error
 }
 
 // GormAddressRepository implementa AddressRepository usando GORM e Generics
@@ -39,4 +40,9 @@ func (r *GormAddressRepository) Update(address *domain.Address) error {
 // DeleteByCustomerID exclui (soft delete) todos os endereços de um cliente
 func (r *GormAddressRepository) DeleteByCustomerID(customerID uint) error {
 	return r.GetDB().Where("customer_id = ?", customerID).Delete(&domain.Address{}).Error
+}
+
+// DeleteBySupplierID exclui (soft delete) todos os endereços de um fornecedor
+func (r *GormAddressRepository) DeleteBySupplierID(supplierID uint) error {
+	return r.GetDB().Where("supplier_id = ?", supplierID).Delete(&domain.Address{}).Error
 }

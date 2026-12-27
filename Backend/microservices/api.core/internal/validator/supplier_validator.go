@@ -3,91 +3,37 @@ package validator
 import (
 	"lumini-hub/api.core/internal/domain"
 	"lumini-hub/api.core/internal/repository"
-	"lumini-hub/common/utils"
 )
 
-// SupplierValidator valida regras de negócio relacionadas a fornecedores
+// SupplierValidator valida regras de negócio relacionadas a fornecedores: as comuns de personRules. O
+// celular pode repetir (um representante atende várias marcas). Os dados precisam chegar normalizados
+// (ver NormalizePerson).
 type SupplierValidator struct {
-	supplierRepo repository.SupplierRepository
+	rules personRules
 }
 
 // NewSupplierValidator cria um novo validador de fornecedores
-func NewSupplierValidator(supplierRepo repository.SupplierRepository) *SupplierValidator {
-	return &SupplierValidator{
-		supplierRepo: supplierRepo,
-	}
+func NewSupplierValidator(uow repository.UnitOfWork) *SupplierValidator {
+	return &SupplierValidator{rules: personRules{
+		uow:           uow,
+		label:         "fornecedor",
+		documentInUse: uow.Suppliers().ExistsByDocumentExcept,
+		uniqueMobile:  false,
+	}}
 }
 
 // ValidateForCreation valida os dados para criação de um fornecedor
-func (v *SupplierValidator) ValidateForCreation(req domain.CreateSupplierRequest) error {
-	var errors ValidationErrors
-
-	// Verificar se o documento já existe
-	if req.DocumentNumber != "" {
-		// Remover caracteres não numéricos para comparação
-		document := utils.RemoveMask(req.DocumentNumber)
-
-		exists, err := v.supplierRepo.ExistsByDocument(document)
-		if err != nil {
-			return err
-		}
-		if exists {
-			errors.AddError("document", "documento já está em uso")
-		}
-	}
-
-	// Validar nome (se fornecido)
-	if req.FirstName != "" && len(req.FirstName) < 3 {
-		errors.AddError("first_name", "o primeiro nome deve ter pelo menos 3 caracteres")
-	}
-	if req.LastName != "" && len(req.LastName) < 3 {
-		errors.AddError("last_name", "o sobrenome deve ter pelo menos 3 caracteres")
-	}
-
-	if errors.HasErrors() {
-		return errors
-	}
-	return nil
+func (v *SupplierValidator) ValidateForCreation(req domain.PersonData) error {
+	return v.rules.validate(domain.PersonRecord{}, req)
 }
 
-// ValidateForUpdate valida os dados para atualização de um fornecedor
-func (v *SupplierValidator) ValidateForUpdate(id uint, req domain.UpdateSupplierRequest) error {
-	var errors ValidationErrors
-
-	// Verificar se o fornecedor existe
-	supplier, err := v.supplierRepo.FindByID(id)
-	if err != nil {
-		return err
-	}
-	if supplier == nil {
+// ValidateForUpdate valida os dados para atualização de um fornecedor. `current` é o fornecedor como está no
+// banco, com contatos e endereços carregados.
+func (v *SupplierValidator) ValidateForUpdate(current *domain.Supplier, req domain.PersonData) error {
+	if current == nil {
+		var errors ValidationErrors
 		errors.AddError("id", "fornecedor não encontrado")
 		return errors
 	}
-
-	// Verificar se o documento já está em uso por outro fornecedor (se fornecido)
-	if req.DocumentNumber != "" && req.DocumentNumber != supplier.DocumentNumber {
-		// Remover caracteres não numéricos para comparação
-		document := utils.RemoveMask(req.DocumentNumber)
-
-		exists, err := v.supplierRepo.ExistsByDocumentExcept(document, id)
-		if err != nil {
-			return err
-		}
-		if exists {
-			errors.AddError("document", "documento já está em uso")
-		}
-	}
-
-	// Validar nome (se fornecido)
-	if req.FirstName != "" && len(req.FirstName) < 3 {
-		errors.AddError("first_name", "o primeiro nome deve ter pelo menos 3 caracteres")
-	}
-	if req.LastName != "" && len(req.LastName) < 3 {
-		errors.AddError("last_name", "o sobrenome deve ter pelo menos 3 caracteres")
-	}
-
-	if errors.HasErrors() {
-		return errors
-	}
-	return nil
+	return v.rules.validate(current.Record(), req)
 }

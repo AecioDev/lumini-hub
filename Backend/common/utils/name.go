@@ -63,7 +63,7 @@ func formatNameWord(word string, isFirst bool) string {
 	atStart := true
 	for i, char := range runes {
 		switch {
-		case char == '-' || char == '\'' || char == '’':
+		case char == '-' || char == '\'' || char == '’' || char == '.': // "J.R." são duas iniciais
 			atStart = true
 		case atStart && (unicode.IsLetter(char) || unicode.IsDigit(char)):
 			runes[i] = unicode.ToUpper(char)

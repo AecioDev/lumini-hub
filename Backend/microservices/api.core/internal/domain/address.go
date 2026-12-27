@@ -65,8 +65,8 @@ func (Address) TableName() string {
 	return "address"
 }
 
-// AddressRequest é um endereço enviado junto com o cliente. Com `id`, atualiza o endereço existente;
-// sem, cria um novo. Aqui só o tamanho é conferido: as demais regras ficam no CustomerValidator, que
+// AddressRequest é um endereço enviado junto com o cliente ou fornecedor. Com `id`, atualiza o endereço existente;
+// sem, cria um novo. Aqui só o tamanho é conferido: as demais regras ficam no validador, que
 // aponta o item da lista no nome do campo (ex.: addresses.0.street).
 type AddressRequest struct {
 	ID           uint   `json:"id"`

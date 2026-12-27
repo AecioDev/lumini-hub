@@ -9,10 +9,11 @@ import (
 	"lumini-hub/common/utils"
 )
 
-// NormalizeCustomerRequest deixa a requisição do jeito que ela é validada, comparada e gravada:
-// nomes de pessoas formatados ("Maria da Silva"), documento sem pontuação e em maiúsculas, telefone e CEP só com dígitos, textos sem espaços nas
-// pontas e um principal em cada lista. As listas recebidas não são alteradas.
-func NormalizeCustomerRequest(req domain.UpdateCustomerRequest) domain.UpdateCustomerRequest {
+// NormalizePerson deixa os dados de um cliente ou fornecedor do jeito que são validados, comparados e
+// gravados: nomes de pessoas formatados ("Maria da Silva"), documento sem pontuação e em maiúsculas,
+// telefone e CEP só com dígitos, textos sem espaços nas pontas e um principal em cada lista. As listas
+// recebidas não são alteradas.
+func NormalizePerson(req domain.PersonData) domain.PersonData {
 	if req.PersonType == "F" {
 		req.FirstName = utils.FormatName(req.FirstName)
 		req.LastName = utils.FormatSurname(req.LastName)
@@ -70,7 +71,7 @@ type listItem struct {
 }
 
 // validateListItems confere o que vale para contatos e endereços: o id precisa ser de um item deste
-// cliente e aparecer uma vez só, e no máximo um item é o principal.
+// cadastro e aparecer uma vez só, e no máximo um item é o principal.
 func validateListItems(errors *ValidationErrors, list, notOwned string, items []listItem, owned map[uint]bool) {
 	seen := map[uint]bool{}
 	primaries := 0
@@ -93,7 +94,7 @@ func validateListItems(errors *ValidationErrors, list, notOwned string, items []
 	}
 }
 
-func (v *CustomerValidator) validateContacts(errors *ValidationErrors, current domain.Customer, contacts []domain.ContactRequest) error {
+func (r personRules) validateContacts(errors *ValidationErrors, current domain.PersonRecord, contacts []domain.ContactRequest) error {
 	if len(contacts) == 0 {
 		errors.AddError("contacts", "informe pelo menos um contato")
 		return nil
@@ -107,7 +108,7 @@ func (v *CustomerValidator) validateContacts(errors *ValidationErrors, current d
 	for i, c := range contacts {
 		items[i] = listItem{id: c.ID, isPrimary: c.IsPrimary}
 	}
-	validateListItems(errors, "contacts", "este contato não pertence a este cliente", items, owned)
+	validateListItems(errors, "contacts", "este contato não pertence a este "+r.label, items, owned)
 
 	mobiles := []string{}
 	mobileField := map[string]string{} // celular -> campo do item
@@ -138,7 +139,10 @@ func (v *CustomerValidator) validateContacts(errors *ValidationErrors, current d
 		}
 	}
 
-	owners, err := v.uow.Contacts().FindMobileOwners(mobiles, current.ID)
+	if !r.uniqueMobile {
+		return nil
+	}
+	owners, err := r.uow.Contacts().FindMobileOwners(mobiles, current.ID)
 	if err != nil {
 		return err
 	}
@@ -149,7 +153,7 @@ func (v *CustomerValidator) validateContacts(errors *ValidationErrors, current d
 	return nil
 }
 
-func (v *CustomerValidator) validateAddresses(errors *ValidationErrors, current domain.Customer, addresses []domain.AddressRequest) error {
+func (r personRules) validateAddresses(errors *ValidationErrors, current domain.PersonRecord, addresses []domain.AddressRequest) error {
 	owned := map[uint]bool{}
 	for _, a := range current.Addresses {
 		owned[a.ID] = true
@@ -162,9 +166,9 @@ func (v *CustomerValidator) validateAddresses(errors *ValidationErrors, current 
 			cityIDs = append(cityIDs, a.CityID)
 		}
 	}
-	validateListItems(errors, "addresses", "este endereço não pertence a este cliente", items, owned)
+	validateListItems(errors, "addresses", "este endereço não pertence a este "+r.label, items, owned)
 
-	cities, err := v.uow.Geography().FindExistingCityIDs(cityIDs)
+	cities, err := r.uow.Geography().FindExistingCityIDs(cityIDs)
 	if err != nil {
 		return err
 	}

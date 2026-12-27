@@ -30,8 +30,8 @@ func (Contact) TableName() string {
 	return "contact"
 }
 
-// ContactRequest é um contato enviado junto com o cliente. Com `id`, atualiza o contato existente; sem,
-// cria um novo. Aqui só o tamanho é conferido: as demais regras ficam no CustomerValidator, que aponta
+// ContactRequest é um contato enviado junto com o cliente ou fornecedor. Com `id`, atualiza o contato existente; sem,
+// cria um novo. Aqui só o tamanho é conferido: as demais regras ficam no validador, que aponta
 // o item da lista no nome do campo (ex.: contacts.0.contact).
 type ContactRequest struct {
 	ID        uint   `json:"id"`
