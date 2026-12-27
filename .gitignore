@@ -32,3 +32,4 @@ Documentos/exemplos
 Documentos/Diversos
 # Deploy
 deploy/.env
+deploy/backup-config/

@@ -8,7 +8,7 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Mudanças que afetam o banco ou a configuração do servidor
 
-(nenhuma desde o último release)
+- **CFG-071** (deploy, implementado, aguardando teste): backup diário do banco, sem mudança de banco. Serviço novo `backup` no `docker-compose.prod.yml`: cópia às 3h de Brasília, criptografada, guardada na VM e num destino externo (7 mais recentes em cada um), com aviso por serviço externo quando falhar. Para ligar: `BACKUP_AGE_PUBLIC_KEY`, `BACKUP_REMOTE`, `BACKUP_PING_URL` (e, se quiser mudar o horário ou o fuso, `BACKUP_TIME` e `BACKUP_TZ`) no `deploy/.env`, mais o arquivo `deploy/backup-config/rclone.conf`. Sem isso o sistema sobe normalmente, sem backup. Passo a passo em "Backup e restauração" no `deploy/README.md`.
 
 ## Novidades e melhorias
 
