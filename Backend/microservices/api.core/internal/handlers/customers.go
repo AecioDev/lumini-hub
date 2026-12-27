@@ -178,7 +178,9 @@ func (h *CustomerHandler) UpdateCustomer(c *gin.Context) {
 		return
 	}
 
-	customer, err := h.customerService.UpdateCustomer(id, req)
+	userID, _ := utils.GetUserIDFromContext(c)
+
+	customer, err := h.customerService.UpdateCustomer(id, req, userID)
 	if err != nil {
 		if err == utils.ErrNotFound {
 			utils.ErrorResponse(c, http.StatusNotFound, "Cliente não encontrado", err.Error())

@@ -99,7 +99,7 @@ func TestCliente_CNPJComLetras(t *testing.T) {
 func TestCliente_FisicaViraJuridica(t *testing.T) {
 	s := NewCustomerService(newTestUow(t))
 	c := novoCliente(t, s, "Ana", "")
-	got, err := s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "Loja da Ana", PersonType: "J", DocumentNumber: "11.222.333/0001-81", Contacts: umEmail})
+	got, err := s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "Loja da Ana", PersonType: "J", DocumentNumber: "11.222.333/0001-81", Contacts: umEmail}, 1)
 	if err != nil || got.PersonType != "J" || got.IsActive {
 		t.Errorf("atualizado = %+v, %v", got, err)
 	}
@@ -114,7 +114,7 @@ func TestCliente_CelularUnicoEntreClientes(t *testing.T) {
 		{Type: domain.ContactTypeEmail, Contact: "casa@exemplo.com"},
 	}
 	joao := criar(t, s, domain.CreateCustomerRequest{FirstName: "João", LastName: "Silva", PersonType: "F", Contacts: lista})
-	if _, err := s.UpdateCustomer(joao.ID, domain.UpdateCustomerRequest{FirstName: "João", LastName: "Silva", PersonType: "F", IsActive: false, Contacts: lista}); err != nil {
+	if _, err := s.UpdateCustomer(joao.ID, domain.UpdateCustomerRequest{FirstName: "João", LastName: "Silva", PersonType: "F", IsActive: false, Contacts: lista}, 1); err != nil {
 		t.Fatalf("inativar reenviando os contatos sem id: %v", err)
 	}
 
@@ -186,7 +186,7 @@ func TestCliente_ValidacaoDosItens(t *testing.T) {
 		{"addresses.0.city_id", umEmail, []domain.AddressRequest{com(func(a *domain.AddressRequest) { a.CityID = 9999 })}},
 		{"addresses.0.city_id", umEmail, []domain.AddressRequest{com(func(a *domain.AddressRequest) { a.CityID = 0 })}},
 	} {
-		_, err := s.UpdateCustomer(eu.ID, domain.UpdateCustomerRequest{FirstName: "Ana", PersonType: "F", Contacts: tc.contacts, Addresses: tc.addresses})
+		_, err := s.UpdateCustomer(eu.ID, domain.UpdateCustomerRequest{FirstName: "Ana", PersonType: "F", Contacts: tc.contacts, Addresses: tc.addresses}, 1)
 		exigeErroNoCampo(t, err, tc.campo)
 	}
 }
@@ -210,7 +210,7 @@ func TestCliente_AtualizaListas(t *testing.T) {
 
 	put := func(contacts []domain.ContactRequest, addresses []domain.AddressRequest) *domain.ApiCustomerDetail {
 		t.Helper()
-		got, err := s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "Ana", PersonType: "F", IsActive: true, Contacts: contacts, Addresses: addresses})
+		got, err := s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "Ana", PersonType: "F", IsActive: true, Contacts: contacts, Addresses: addresses}, 1)
 		if err != nil {
 			t.Fatalf("atualizar: %v", err)
 		}
@@ -273,7 +273,7 @@ func TestCliente_FalhaNoMeioDesfazTudo(t *testing.T) {
 	}
 	enderecos := []domain.AddressRequest{endereco("Rua A", cidade)}
 
-	if _, err := s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "Mudou", PersonType: "F", Contacts: []domain.ContactRequest{celular("67999998888")}, Addresses: enderecos}); err == nil {
+	if _, err := s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "Mudou", PersonType: "F", Contacts: []domain.ContactRequest{celular("67999998888")}, Addresses: enderecos}, 1); err == nil {
 		t.Fatal("a atualização deveria falhar")
 	}
 	if _, err := s.CreateCustomer(domain.CreateCustomerRequest{FirstName: "Novo", PersonType: "F", Contacts: umEmail, Addresses: enderecos}, 1); err == nil {

@@ -112,6 +112,7 @@ func (r personRules) validateContacts(errors *ValidationErrors, current domain.P
 
 	mobiles := []string{}
 	mobileField := map[string]string{} // celular -> campo do item
+	emails := map[string]bool{}        // em minúsculas, só para comparar: o e-mail é gravado como digitado
 	for i, c := range contacts {
 		field := fmt.Sprintf("contacts.%d.contact", i)
 		switch c.Type {
@@ -133,7 +134,13 @@ func (r personRules) validateContacts(errors *ValidationErrors, current domain.P
 		case domain.ContactTypeEmail:
 			if !isValidEmail(c.Contact) {
 				errors.AddError(field, "e-mail inválido")
+				continue
 			}
+			email := strings.ToLower(c.Contact)
+			if emails[email] {
+				errors.AddError(field, "este e-mail está repetido na lista de contatos")
+			}
+			emails[email] = true
 		default:
 			errors.AddError(fmt.Sprintf("contacts.%d.type", i), "tipo de contato inválido: use PHONE, MOBILE ou EMAIL")
 		}

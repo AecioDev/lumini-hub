@@ -143,7 +143,7 @@ func (s *CustomerService) CreateCustomer(req domain.CreateCustomerRequest, userI
 
 // UpdateCustomer atualiza um cliente e substitui as suas listas de contatos e endereços, tudo na mesma
 // transação. Sem `addresses` na requisição (nil), os endereços ficam como estão.
-func (s *CustomerService) UpdateCustomer(id uint, req domain.UpdateCustomerRequest) (*domain.ApiCustomerDetail, error) {
+func (s *CustomerService) UpdateCustomer(id uint, req domain.UpdateCustomerRequest, userID uint) (*domain.ApiCustomerDetail, error) {
 	data := validator.NormalizePerson(domain.PersonData(req))
 
 	var saved *domain.Customer
@@ -166,6 +166,7 @@ func (s *CustomerService) UpdateCustomer(id uint, req domain.UpdateCustomerReque
 		customer.CompanyName = data.CompanyName
 		customer.IsActive = data.IsActive
 		customer.Notes = data.Notes
+		customer.UpdatedByID = &userID
 		if err := uow.Customers().Update(customer); err != nil {
 			return err
 		}

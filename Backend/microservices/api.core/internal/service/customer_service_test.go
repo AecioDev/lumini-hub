@@ -88,7 +88,7 @@ func TestCliente_FormatoDosNomes(t *testing.T) {
 	if c.FirstName != "Maria" || c.LastName != "da Silva" || (*c.Contacts)[0].Name != "João D'Ávila" {
 		t.Errorf("criado = %q %q, contato %q", c.FirstName, c.LastName, (*c.Contacts)[0].Name)
 	}
-	c, err = s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "ronald", LastName: "McDonald", PersonType: "F", Contacts: contato("joão paulo ii")})
+	c, err = s.UpdateCustomer(c.ID, domain.UpdateCustomerRequest{FirstName: "ronald", LastName: "McDonald", PersonType: "F", Contacts: contato("joão paulo ii")}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,17 +109,17 @@ func TestCliente_Atualizacao(t *testing.T) {
 	novoCliente(t, s, "Bia", "111.444.777-35")
 
 	// manter o próprio documento (mascarado) não é duplicidade
-	if _, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana Maria", DocumentNumber: "529.982.247-25", IsActive: true, PersonType: "F", Contacts: umEmail}); err != nil {
+	if _, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana Maria", DocumentNumber: "529.982.247-25", IsActive: true, PersonType: "F", Contacts: umEmail}, 1); err != nil {
 		t.Fatalf("manter o próprio documento: %v", err)
 	}
 	// o de outro cliente é
-	_, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana", DocumentNumber: "111.444.777-35", IsActive: true, PersonType: "F", Contacts: umEmail})
+	_, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana", DocumentNumber: "111.444.777-35", IsActive: true, PersonType: "F", Contacts: umEmail}, 1)
 	exigeErroNoCampo(t, err, "document_number")
 
-	_, err = s.UpdateCustomer(9999, domain.UpdateCustomerRequest{FirstName: "Fantasma", DocumentNumber: "123.456.789-09", IsActive: true, PersonType: "F", Contacts: umEmail})
+	_, err = s.UpdateCustomer(9999, domain.UpdateCustomerRequest{FirstName: "Fantasma", DocumentNumber: "123.456.789-09", IsActive: true, PersonType: "F", Contacts: umEmail}, 1)
 	exigeErroNoCampo(t, err, "id")
 
-	atualizado, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana Paula", DocumentNumber: "52998224725", IsActive: false, Notes: "inativa", PersonType: "F", Contacts: umEmail})
+	atualizado, err := s.UpdateCustomer(a.ID, domain.UpdateCustomerRequest{FirstName: "Ana Paula", DocumentNumber: "52998224725", IsActive: false, Notes: "inativa", PersonType: "F", Contacts: umEmail}, 1)
 	if err != nil {
 		t.Fatalf("atualizar: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestCliente_BuscaFiltradaPaginadaEOrdenada(t *testing.T) {
 	if err != nil {
 		t.Fatalf("criar PJ: %v", err)
 	}
-	if _, err := s.UpdateCustomer(juridica.ID, domain.UpdateCustomerRequest{FirstName: "Beatriz", DocumentNumber: "11222333000181", CompanyName: "Beatriz Móveis", IsActive: false, PersonType: "J", Contacts: umEmail}); err != nil {
+	if _, err := s.UpdateCustomer(juridica.ID, domain.UpdateCustomerRequest{FirstName: "Beatriz", DocumentNumber: "11222333000181", CompanyName: "Beatriz Móveis", IsActive: false, PersonType: "J", Contacts: umEmail}, 1); err != nil {
 		t.Fatalf("inativar: %v", err)
 	}
 
