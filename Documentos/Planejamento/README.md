@@ -7,7 +7,8 @@ Esta pasta guarda o planejamento do **Lumini Hub**: o que foi feito, o que falta
 - **`BACKLOG.md`**: o painel. Tudo o que está feito e testado e tudo o que falta, cada item com um ID (`CFG-014`, `VND-001`...).
 - **`PROXIMA_VERSAO.md`**: o que mudou desde o último envio ao servidor (base do próximo release).
 - **`SPRINT_ATUAL.md`**: a sprint em andamento, com os itens que entram na próxima versão.
-- **`releases/`**: um arquivo `Release_<versão>.md` por versão publicada, lido pelo portal de releases.
+- **`releases/`**: um arquivo `Release_<versão>.md` por versão publicada, lido pelo portal de releases: só novidades e correções, para quem usa o sistema.
+- **`deploy/`**: um arquivo interno `Deploy_<versão>.md` por versão (banco, servidor e conferências), a partir da próxima versão.
 
 ## 📂 Estrutura de Diretórios
 

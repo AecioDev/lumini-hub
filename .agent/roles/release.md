@@ -16,11 +16,13 @@ Leia também `.agent/roles/ciclo.md`: ele define a situação da tarefa, os resu
 2. Atualize manualmente em `Backend/common/dbversion/dbversion.go`:
    - `AppVersion`: **sempre** (formato `ano.versao_do_banco.sequencia_versao.sequencia_patch`).
    - `Required`: **`+1` apenas** se houve mudança de banco desde o último release (tabela, coluna, índice, migração SQL ou seed estrutural).
-3. Gere `Documentos/Planejamento/releases/Release_<versão>.md` mantendo exatamente a estrutura de `releases/Release_2026.2.2.0.md` (um portal lê esses arquivos):
-   - Título `# Lumini Hub — Release <versão>`, cabeçalho com versão do sistema, versão do banco e tema, data de geração e legenda `✅` testado · `⚠️` implementado, ainda não testado · `⏳` pendente / não incluído.
-   - 7 seções fixas: `1. Banco de dados`, `2. Novidades`, `3. Correções`, `4. Infraestrutura`, `5. Configuração necessária no servidor`, `6. Arquivos principais alterados / criados` e `7. Pendências conhecidas` (tabela).
-   - Marque `✅`/`⚠️` **apenas** conforme o que o usuário confirmou ter testado (nunca presuma).
-4. **Segurança no texto:** nunca inclua IP, nome/endereço de servidor, usuários/dados de teste ou valores de senhas/segredos (nomes de variáveis de ambiente são permitidos, valores nunca).
+3. Gere `Documentos/Planejamento/releases/Release_<versão>.md` no formato de `releases/Release_2026.6.7.0.md`. Ele vai para o portal e é lido por quem usa o sistema: simples e direto (decidido em 27/12/2026).
+   - Título `# Lumini Hub — Release <versão>`, versão do sistema, tema e data de geração, depois só duas seções: `1. Novidades` e `2. Correções`. Sem itens numa delas, omita a seção.
+   - Uma linha por item, dizendo o que muda para o usuário, sem termos técnicos.
+   - **Nunca** inclua banco de dados, infraestrutura, configuração de servidor, arquivos alterados, pendências, endpoints, IDs do backlog nem marcas de teste.
+   - Só entra o que o usuário confirmou ter testado (nunca presuma). O que vai na versão sem teste fica no arquivo de deploy, e você avisa o usuário.
+4. Gere `Documentos/Planejamento/deploy/Deploy_<versão>.md`, interno, fora do portal, curto: mudanças de banco (e quem as aplica), configuração e variáveis no servidor, conferências antes e depois de atualizar e o que ainda não foi testado. Sem nada disso, uma linha dizendo que basta atualizar o código.
+   - **Segurança nos dois arquivos:** nunca inclua IP, nome/endereço de servidor, usuários/dados de teste ou valores de senhas/segredos (nomes de variáveis de ambiente só no de deploy).
 5. Zere `Documentos/Planejamento/PROXIMA_VERSAO.md` após gerar o arquivo de release (mantendo o cabeçalho e a referência à nova versão gerada).
 6. Se a versão for a da sprint, mude a situação em `SPRINT_ATUAL.md` para `Publicada na versão <versão>`. Num patch urgente, não mexa na sprint.
 
@@ -30,7 +32,7 @@ O Release executa os passos, e o usuário autoriza **um de cada vez**. Antes de 
 1. **Enviar o código:** push da `develop` e da tag `v<versão>`, criada no commit do release.
 2. **Conferir a VM, sem alterar nada:** branch, containers, espaço em disco e `DB_AUTO_MIGRATE`. Do `deploy/.env`, leia só as linhas necessárias, nunca senhas ou segredos.
 3. **Backup do banco**, com conferência de que o arquivo é válido.
-4. **Conferências do release** (seção 5 do arquivo do release), só leitura.
+4. **Conferências do release** (no `deploy/Deploy_<versão>.md`), só leitura.
 5. **Atualizar:** `git pull` e reconstrução das imagens. Avise que o sistema pode ficar fora do ar por instantes.
 6. **Conferir o resultado:** containers, logs, versão do banco, migrações e o que mais o release pedir.
 
