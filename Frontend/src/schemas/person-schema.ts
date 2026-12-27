@@ -3,8 +3,8 @@ import { addressSchema, contactsSchema } from "./address-contact-schema";
 import { isValidCNPJ, isValidCPF } from "@/utils/document";
 import { collapseSpaces, splitFullName } from "@/utils/person-name";
 
-// Mesmas regras do CustomerValidator do backend. O documento fica no formulário sem máscara.
-export const customerSchema = z
+// Cliente ou fornecedor: mesmas regras do backend (person_validator.go). O documento fica no formulário sem máscara.
+export const personSchema = z
   .object({
     person_type: z.enum(["F", "J"]),
     // Nome completo na pessoa física (a API recebe separado em first_name e last_name); nome fantasia na
@@ -45,4 +45,4 @@ export const customerSchema = z
     }
   });
 
-export type CustomerFormValues = z.infer<typeof customerSchema>;
+export type PersonFormValues = z.infer<typeof personSchema>;

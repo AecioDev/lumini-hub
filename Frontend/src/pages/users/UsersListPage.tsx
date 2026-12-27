@@ -186,6 +186,7 @@ export function UsersListPage() {
             ),
             actions: rowActions,
           }}
+          twoLineRows
           scroll={{ x: "max-content" }}
           rowKey="id"
           loading={loading}

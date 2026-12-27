@@ -1,3 +1,5 @@
+import { foldText } from "./text";
+
 // As 27 unidades da federação, em ordem de sigla: numa busca por sigla, a exata vem primeiro.
 export const BRAZILIAN_STATES = [
   { uf: "AC", name: "Acre" },
@@ -29,13 +31,7 @@ export const BRAZILIAN_STATES = [
   { uf: "TO", name: "Tocantins" },
 ];
 
-const foldText = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase();
-
 // Busca pelo começo de qualquer palavra da sigla ou do nome, sem diferenciar acentos nem maiúsculas.
 export function matchesState(search: string, label: string): boolean {
-  return ` ${foldText(label)}`.includes(` ${foldText(search.trim())}`);
+  return ` ${foldText(label)}`.includes(` ${foldText(search)}`);
 }

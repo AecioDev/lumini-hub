@@ -7,7 +7,7 @@ import { isAxiosError } from "axios";
 import { useAuth } from "@/contexts/AuthContext";
 import { FormField } from "@/components/common/FormField";
 import { useFeedback } from "@/hooks/useFeedback";
-import { getApiErrorMessage } from "@/utils/api-error";
+import { getApiErrorMessage, isUnavailableError } from "@/utils/api-error";
 import { loginSchema, type LoginFormValues } from "@/schemas/login-schema";
 
 const { Title, Paragraph } = Typography;
@@ -38,13 +38,19 @@ export function LoginPage() {
       navigate("/dashboard", { replace: true });
     } catch (error) {
       // 429 = limite de tentativas por IP (o texto do servidor diz quanto esperar); "inativo" só vem
-      // para quem acertou a senha. O resto é sempre a mesma mensagem, para não revelar quais usuários existem.
-      if (isAxiosError(error) && error.response?.status === 429) {
+      // para quem acertou a senha. As outras recusas (4xx) têm sempre a mesma mensagem, para não revelar quais
+      // usuários existem. Sistema fora do ar e erro do servidor não dizem nada sobre a senha.
+      const status = isAxiosError(error) ? error.response?.status : undefined;
+      if (status === 429) {
         feedback.error(getApiErrorMessage(error, "Muitas tentativas. Aguarde alguns minutos."));
       } else if (isAxiosError(error) && /inativo/i.test(String(error.response?.data?.error ?? ""))) {
         feedback.error("Usuário inativo. Procure o administrador do sistema.");
-      } else {
+      } else if (status !== undefined && status >= 400 && status < 500) {
         feedback.error("Usuário ou senha inválidos.");
+      } else if (isUnavailableError(error)) {
+        feedback.error(getApiErrorMessage(error, ""));
+      } else {
+        feedback.error("Não foi possível entrar agora. Tente novamente em alguns minutos.");
       }
     } finally {
       setSubmitting(false);

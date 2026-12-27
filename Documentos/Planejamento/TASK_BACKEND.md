@@ -1,7 +1,7 @@
 # Tarefa de backend: Fornecedores
 
 - **Sprint:** 1
-- **Situação:** Aguardando teste do usuário (rodada 1)
+- **Situação:** Concluída (rodada 1)
 - **IDs:** COM-001 (backend) e CFG-040 (`person_type` do fornecedor)
 - **Escrita em:** 23/12/2026, liberada em 26/12/2026
 - **Áreas:** `.claude/rules/backend.md` e `.claude/rules/banco.md`
@@ -152,3 +152,6 @@ Ao terminar: linha do COM-001 (backend) no `PROXIMA_VERSAO.md`, inclusive em "Mu
 - **O teste é junto com a tela** (`TASK_FRONTEND.md`). Antes dele, rodar o `run_services.bat` de novo, para aplicar a migração 0005. O roteiro sai quando a tela for aprovada.
 - **Para o roteiro:** fornecedor antigo sem contato, ou com documento inválido, só é salvo depois de corrigido; "J.R. SOUZA" vira "J.R. Souza" em fornecedor e em cliente.
 - **Item novo:** a edição de cliente não grava quem alterou. Virou o VND-003 no `BACKLOG.md`.
+
+### Resumo PO: rodada 1 (26/12/2026): CONCLUÍDA
+- Testada e aprovada pelo usuário em 26/12/2026, junto com a tela.

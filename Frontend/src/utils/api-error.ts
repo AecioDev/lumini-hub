@@ -1,4 +1,4 @@
-import { isAxiosError } from "axios";
+import { isAxiosError, isCancel } from "axios";
 
 interface ApiErrorBody {
   message?: string;
@@ -11,14 +11,26 @@ interface ApiErrorBody {
 // que já vêm com um texto acionável (ex.: "não é possível excluir uma
 // permissão que está sendo usada em um papel"), em vez de sempre mostrar um
 // texto genérico.
+// Com o sistema fora do ar, a mensagem é a de indisponível, no lugar do texto da tela.
 export function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (isAxiosError(error)) {
-    const body = error.response?.data as ApiErrorBody | undefined;
-    if (body?.validationErrors?.length) return body.validationErrors[0];
-    if (body?.error) return body.error;
-    if (body?.message) return body.message;
-  }
-  return fallback;
+  return messageFromApi(error) ?? (isUnavailableError(error) ? UNAVAILABLE_MESSAGE : fallback);
+}
+
+function messageFromApi(error: unknown): string | undefined {
+  if (!isAxiosError(error)) return undefined;
+  const body = error.response?.data as ApiErrorBody | undefined;
+  return body?.validationErrors?.[0] || body?.error || body?.message || undefined;
+}
+
+const UNAVAILABLE_MESSAGE = "Sistema indisponível no momento. Tente novamente em alguns minutos.";
+
+// Sistema fora do ar: requisição sem resposta (serviços parados, rede fora, tempo esgotado) ou 502, 503 e
+// 504 sem mensagem da API. O gateway devolve 502 vazio quando o serviço de trás está parado; com mensagem,
+// é a própria API avisando de outra coisa (ex.: a consulta de CEP). Requisição cancelada pela tela não conta.
+export function isUnavailableError(error: unknown): boolean {
+  if (isCancel(error) || !isAxiosError(error)) return false;
+  if (!error.response) return true;
+  return [502, 503, 504].includes(error.response.status) && !messageFromApi(error);
 }
 
 // 403 = a sessão é válida mas falta permissão (RequirePermission do backend

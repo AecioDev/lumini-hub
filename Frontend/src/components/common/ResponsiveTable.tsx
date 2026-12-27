@@ -8,6 +8,7 @@ import {
   Empty,
   Pagination,
   Popconfirm,
+  Skeleton,
   Space,
   Spin,
   Table,
@@ -109,9 +110,94 @@ interface ResponsiveTableProps<T> extends TableProps<T> {
   cardDataSource?: T[];
   /** Total de registros mostrado no pé; sem ele vale o `pagination.total` ou a quantidade de linhas. */
   total?: number;
+  /** A linha da tabela tem duas linhas de texto (ex.: nome e e-mail): o skeleton usa a mesma altura. */
+  twoLineRows?: boolean;
 }
 
 const totalLabel = (total: number) => `${total} ${total === 1 ? "registro" : "registros"}`;
+
+// Linhas do skeleton quando a lista não tem paginação (com paginação, vale o tamanho da página).
+const SKELETON_ROWS = 5;
+
+// Uma barra do skeleton, com a altura da linha de texto que ela representa.
+function SkeletonLine({ width, height }: { width: number | string; height: number }) {
+  return (
+    <div style={{ height, display: "flex", alignItems: "center" }}>
+      <Skeleton active title={{ width, style: { margin: 0, height: 12 } }} paragraph={false} />
+    </div>
+  );
+}
+
+// Primeira carga da tabela: as mesmas colunas, com barras no lugar dos dados.
+function TableSkeleton<T extends object>({
+  columns = [],
+  scroll,
+  rows,
+  hasPagination,
+  twoLineRows,
+}: Pick<TableProps<T>, "columns" | "scroll"> & {
+  rows: number;
+  hasPagination: boolean;
+  twoLineRows: boolean;
+}) {
+  return (
+    <div aria-busy="true">
+      <Table<{ key: number }>
+        scroll={scroll}
+        pagination={false}
+        dataSource={Array.from({ length: rows }, (_, key) => ({ key }))}
+        columns={columns.map((column, index) => ({
+          key: index,
+          title: column.title as ReactNode,
+          width: column.width,
+          render: () => <SkeletonLine width="80%" height={twoLineRows ? 40 : 24} />,
+        }))}
+      />
+      {/* Mesma altura do pé da tabela: a paginação do antd (32 px) ou só a linha do total. */}
+      <div style={{ margin: hasPagination ? "16px 0" : "12px 0 0" }}>
+        <SkeletonLine width={90} height={hasPagination ? 32 : 22} />
+      </div>
+    </div>
+  );
+}
+
+// Primeira carga no celular: cartões com as mesmas partes que a tela descreve em `card`.
+function CardsSkeleton<T>({ card, rows }: { card: CardLayout<T>; rows: number }) {
+  const { token } = theme.useToken();
+  const actionSize = useActionButtonSize();
+  return (
+    <div aria-busy="true">
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {Array.from({ length: rows }, (_, index) => (
+          <Card key={index} size="small" style={{ background: token.colorFillQuaternary }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <SkeletonLine width="60%" height={22} />
+              </div>
+              {card.actions && <Skeleton.Button active size={actionSize} shape="square" />}
+            </div>
+            {card.subtitle && <SkeletonLine width="80%" height={19} />}
+            {card.tags && (
+              <div style={{ marginTop: 8 }}>
+                <SkeletonLine width="40%" height={22} />
+              </div>
+            )}
+            {card.fields && (
+              <div style={{ marginTop: 8 }}>
+                {card.fields.map((field) => (
+                  <SkeletonLine key={field.label} width="70%" height={19} />
+                ))}
+              </div>
+            )}
+          </Card>
+        ))}
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <SkeletonLine width={90} height={24} />
+      </div>
+    </div>
+  );
+}
 
 // Lista de cadastro: tabela do antd a partir do tablet e cartões no celular (abaixo de BREAKPOINT_TABLET).
 // Toda tela de lista usa este componente, para os módulos novos já nascerem com a versão de celular.
@@ -119,6 +205,7 @@ export function ResponsiveTable<T extends object>({
   card,
   cardDataSource,
   total,
+  twoLineRows = false,
   ...tableProps
 }: ResponsiveTableProps<T>) {
   const isPhone = !useMediaQuery(`(min-width: ${BREAKPOINT_TABLET}px)`);
@@ -157,6 +244,23 @@ export function ResponsiveTable<T extends object>({
     <span style={{ color: token.colorTextSecondary, fontSize: 13 }}>{totalLabel(totalCount)}</span>
   );
 
+  // Carregando sem nada para mostrar: skeleton no lugar de "Não há dados" e do total zerado. Com dados na
+  // tela (busca, filtro, troca de página, recarga), eles continuam, com o indicador de carregamento por cima.
+  if (tableProps.loading && rows.length === 0) {
+    const skeletonRows = pagination?.pageSize ?? SKELETON_ROWS;
+    return isPhone ? (
+      <CardsSkeleton card={card} rows={skeletonRows} />
+    ) : (
+      <TableSkeleton<T>
+        columns={tableProps.columns}
+        scroll={tableProps.scroll}
+        rows={skeletonRows}
+        hasPagination={Boolean(pagination)}
+        twoLineRows={twoLineRows}
+      />
+    );
+  }
+
   if (!isPhone) {
     // Com paginação o total vai à esquerda dela (showTotal); sem paginação, numa linha abaixo da tabela.
     return (
@@ -181,7 +285,7 @@ export function ResponsiveTable<T extends object>({
 
   return (
     <Spin spinning={Boolean(tableProps.loading)}>
-      {rows.length === 0 && !tableProps.loading ? (
+      {rows.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

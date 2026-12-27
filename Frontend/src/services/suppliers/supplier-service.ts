@@ -1,7 +1,7 @@
 import { api } from "../common/api";
 import type { ApiResponse } from "@/types/common";
 import type {
-  ApiSupplier,
+  ApiSupplierDetail,
   ApiSupplierListPaginated,
   CreateSupplierRequest,
   SupplierFilterRequest,
@@ -31,21 +31,21 @@ export const supplierService = {
     return data.data!;
   },
 
-  async getById(id: number): Promise<ApiSupplier> {
-    const { data } = await api.get<ApiResponse<ApiSupplier>>(`/suppliers/${id}`);
+  async getById(id: number): Promise<ApiSupplierDetail> {
+    const { data } = await api.get<ApiResponse<ApiSupplierDetail>>(`/suppliers/${id}`);
     return data.data!;
   },
 
-  async create(payload: CreateSupplierRequest): Promise<ApiSupplier> {
-    const { data } = await api.post<ApiResponse<ApiSupplier>>(
+  async create(payload: CreateSupplierRequest): Promise<ApiSupplierDetail> {
+    const { data } = await api.post<ApiResponse<ApiSupplierDetail>>(
       "/suppliers",
       payload
     );
     return data.data!;
   },
 
-  async update(id: number, payload: UpdateSupplierRequest): Promise<ApiSupplier> {
-    const { data } = await api.put<ApiResponse<ApiSupplier>>(
+  async update(id: number, payload: UpdateSupplierRequest): Promise<ApiSupplierDetail> {
+    const { data } = await api.put<ApiResponse<ApiSupplierDetail>>(
       `/suppliers/${id}`,
       payload
     );

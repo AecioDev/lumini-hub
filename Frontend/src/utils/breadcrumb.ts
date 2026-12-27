@@ -17,6 +17,7 @@ interface FormPage {
 
 const FORM_PAGES: FormPage[] = [
   { base: "/customers", parent: "/customers", create: "Novo Cliente", edit: "Editar Cliente" },
+  { base: "/suppliers", parent: "/suppliers", create: "Novo Fornecedor", edit: "Editar Fornecedor" },
   { base: "/settings/users", parent: "/settings/users", create: "Novo Usuário", edit: "Editar Usuário" },
   { base: "/settings/roles", parent: "/settings/roles", create: "Novo Perfil", edit: "Editar Perfil" },
   { base: "/settings/companies", parent: "/settings/companies", create: "Nova Empresa", edit: "Editar Empresa" },

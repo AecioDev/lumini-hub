@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { DeleteOutlined, LoadingOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
-import { Button, Col, Empty, Input, Radio, Row, Space, Tooltip, theme } from "antd";
+import { Button, Col, Empty, Input, Modal, Radio, Row, Space, Tooltip, theme } from "antd";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { FormField } from "@/components/common/FormField";
 import { MaskedInput } from "@/components/common/MaskedInput";
 import { EMPTY_ADDRESS, type AddressesFormSection } from "@/schemas/address-contact-schema";
 import { cepService } from "@/services/cep/cep-service";
+import type { CepAddress } from "@/types/address-contact";
 import { isNotFoundError } from "@/utils/api-error";
 import { maskCEP, onlyDigits } from "@/utils/masks";
+import { foldText } from "@/utils/text";
 import { CitySelect, type SelectedCity } from "./CitySelect";
 
 // Lista de endereços de um cadastro. Não sabe de qual entidade é: usa a lista `addresses` do formulário
@@ -61,6 +63,8 @@ const CEP_WARNINGS: Partial<Record<CepStatus, string>> = {
 
 const NO_CITY: SelectedCity = { id: 0, name: "", uf: "" };
 
+const cityLabel = (name: string, uf: string) => (name ? `${name}/${uf}` : "");
+
 interface AddressItemProps {
   index: number;
   onRemove: () => void;
@@ -81,6 +85,10 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
     control,
     name: [`addresses.${index}.city_id`, `addresses.${index}.city_name`, `addresses.${index}.uf`],
   });
+  // Endereço encontrado que trocaria algo já preenchido: aguarda a resposta do usuário. Fica guardado ao
+  // fechar, para o texto não sumir durante a animação.
+  const [foundToConfirm, setFoundToConfirm] = useState<CepAddress | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const rowErrors = errors.addresses?.[index];
 
   // Número da última consulta: a resposta de uma consulta anterior (CEP já trocado) é ignorada.
@@ -125,6 +133,40 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
     filledByCep.current = { street: "", neighborhood: "", cityId: 0 };
   };
 
+  // Compara cada campo da tela com o encontrado, sem diferenciar maiúsculas, acentos e espaços a mais. O
+  // que a consulta trouxe vazio (cidade de CEP único não tem logradouro nem bairro) não conta como diferente.
+  const compareWithFound = (found: CepAddress) => {
+    const { street, neighborhood, city_name, uf: currentUf } = getValues(`addresses.${indexRef.current}`);
+    const compare = (current: string, next: string) => ({
+      isEmpty: foldText(current) === "",
+      isDifferent: foldText(next) !== "" && foldText(current) !== foldText(next),
+    });
+    return {
+      street: compare(street, found.street),
+      neighborhood: compare(neighborhood, found.neighborhood),
+      city: compare(cityLabel(city_name, currentUf), cityLabel(found.city_name, found.uf)),
+    };
+  };
+
+  const wouldOverwrite = (found: CepAddress) =>
+    Object.values(compareWithFound(found)).some(({ isEmpty, isDifferent }) => !isEmpty && isDifferent);
+
+  // Preenche só o que é diferente: o que já estava igual continua valendo como digitado pelo usuário.
+  const applyFound = (found: CepAddress) => {
+    const base = `addresses.${indexRef.current}` as const;
+    const comparison = compareWithFound(found);
+    for (const field of ["street", "neighborhood"] as const) {
+      if (!comparison[field].isDifferent) continue;
+      setValue(`${base}.${field}`, found[field]);
+      clearErrors(`${base}.${field}`);
+      filledByCep.current[field] = found[field];
+    }
+    if (comparison.city.isDifferent) {
+      setCity({ id: found.city_id, name: found.city_name, uf: found.uf });
+      filledByCep.current.cityId = found.city_id;
+    }
+  };
+
   const lookupCep = async (cep: string) => {
     const current = ++lastLookup.current;
     // Já no início: salvar durante a consulta não pode gravar o CEP novo com o endereço do anterior.
@@ -133,20 +175,13 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
     try {
       const found = await cepService.lookup(cep);
       if (current !== lastLookup.current) return;
-      const base = `addresses.${indexRef.current}` as const;
-      // Em cidade de CEP único, logradouro e bairro vêm vazios: fica o que foi digitado.
-      for (const field of ["street", "neighborhood"] as const) {
-        if (!found[field]) continue;
-        setValue(`${base}.${field}`, found[field]);
-        clearErrors(`${base}.${field}`);
-      }
-      setCity({ id: found.city_id, name: found.city_name, uf: found.uf });
-      filledByCep.current = {
-        street: found.street,
-        neighborhood: found.neighborhood,
-        cityId: found.city_id,
-      };
       setCepStatus("idle");
+      if (wouldOverwrite(found)) {
+        setFoundToConfirm(found);
+        setConfirmOpen(true);
+      } else {
+        applyFound(found);
+      }
     } catch (error) {
       if (current !== lastLookup.current) return;
       setCepStatus(isNotFoundError(error) ? "not_found" : "unavailable");
@@ -154,6 +189,7 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
   };
 
   const handleCepChange = (cep: string) => {
+    setConfirmOpen(false); // a pergunta era sobre o CEP anterior
     if (cep.length === 8) {
       void lookupCep(cep);
     } else {
@@ -278,6 +314,38 @@ function AddressItem({ index, onRemove, onSetPrimary }: AddressItemProps) {
           </FormField>
         </Col>
       </Row>
+      <Modal
+        title="Usar este endereço?"
+        open={confirmOpen}
+        okText="Usar este endereço"
+        onOk={() => {
+          if (foundToConfirm) applyFound(foundToConfirm);
+          setConfirmOpen(false);
+        }}
+        cancelText="Manter o que está"
+        onCancel={() => setConfirmOpen(false)}
+        width={420}
+      >
+        {foundToConfirm && <FoundAddress found={foundToConfirm} />}
+      </Modal>
+    </div>
+  );
+}
+
+function FoundAddress({ found }: { found: CepAddress }) {
+  return (
+    <div style={{ overflowWrap: "anywhere" }}>
+      <p style={{ marginTop: 0 }}>
+        O CEP {maskCEP(found.zip_code)} é de um endereço diferente do que está preenchido:
+      </p>
+      {[found.street, found.neighborhood, cityLabel(found.city_name, found.uf)]
+        .filter(Boolean)
+        .map((line, index) => (
+          <div key={index} style={{ fontWeight: 500 }}>
+            {line}
+          </div>
+        ))}
+      <p style={{ marginBottom: 0 }}>O número e o complemento não mudam.</p>
     </div>
   );
 }

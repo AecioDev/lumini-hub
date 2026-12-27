@@ -1,75 +1,79 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Descriptions, Drawer, Empty, Skeleton, Tag, theme } from "antd";
-import { customerService } from "@/services/customers/customer-service";
-import type { ApiCustomerDetail } from "@/types/customer";
+import type { ApiPersonDetail } from "@/types/person";
 import { CONTACT_TYPE_LABELS, formatContact } from "@/utils/address-contact";
 import { getApiErrorMessage } from "@/utils/api-error";
 import { maskCEP, maskDocument } from "@/utils/masks";
 import { joinFullName } from "@/utils/person-name";
+import type { PersonRegistry } from "./person-registry";
 
-interface CustomerDetailDrawerProps {
-  customerId: number | null;
+interface PersonDetailDrawerProps {
+  registry: PersonRegistry;
+  personId: number | null;
   onClose: () => void;
 }
 
-export function CustomerDetailDrawer({ customerId, onClose }: CustomerDetailDrawerProps) {
-  const [customer, setCustomer] = useState<ApiCustomerDetail | null>(null);
+export function PersonDetailDrawer({ registry, personId, onClose }: PersonDetailDrawerProps) {
+  const [person, setPerson] = useState<ApiPersonDetail | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    setCustomer(null);
+    setPerson(null);
     setErrorMessage(null);
-    if (customerId === null) return;
+    if (personId === null) return;
 
     let cancelled = false;
-    customerService
-      .getById(customerId)
+    registry.service
+      .getById(personId)
       .then((result) => {
-        if (!cancelled) setCustomer(result);
+        if (!cancelled) setPerson(result);
       })
       .catch((error) => {
-        if (!cancelled) setErrorMessage(getApiErrorMessage(error, "Erro ao carregar o cliente."));
+        if (cancelled) return;
+        setErrorMessage(
+          getApiErrorMessage(error, `Erro ao carregar o ${registry.singular.toLowerCase()}.`)
+        );
       });
     return () => {
       cancelled = true;
     };
-  }, [customerId]);
+  }, [registry, personId]);
 
   return (
-    <Drawer title="Detalhes do Cliente" open={customerId !== null} onClose={onClose} width={480}>
+    <Drawer title={`Detalhes do ${registry.singular}`} open={personId !== null} onClose={onClose} width={480}>
       {errorMessage && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={errorMessage} />}
-      {!errorMessage && !customer && <Skeleton active paragraph={{ rows: 6 }} />}
-      {customer && <CustomerDetails customer={customer} />}
+      {!errorMessage && !person && <Skeleton active paragraph={{ rows: 6 }} />}
+      {person && <PersonDetails person={person} />}
     </Drawer>
   );
 }
 
-function CustomerDetails({ customer }: { customer: ApiCustomerDetail }) {
-  const isCompany = customer.person_type === "J";
-  const contacts = customer.contacts ?? [];
-  const addresses = customer.addresses ?? [];
+function PersonDetails({ person }: { person: ApiPersonDetail }) {
+  const isCompany = person.person_type === "J";
+  const contacts = person.contacts ?? [];
+  const addresses = person.addresses ?? [];
 
   return (
     <div style={{ overflowWrap: "anywhere" }}>
       <Descriptions column={1} size="small" bordered>
-        <Descriptions.Item label="ID">{customer.id}</Descriptions.Item>
+        <Descriptions.Item label="ID">{person.id}</Descriptions.Item>
         <Descriptions.Item label="Tipo">{isCompany ? "Jurídica" : "Física"}</Descriptions.Item>
         <Descriptions.Item label={isCompany ? "Nome fantasia" : "Nome completo"}>
-          {joinFullName(customer)}
+          {joinFullName(person)}
         </Descriptions.Item>
         {isCompany && (
-          <Descriptions.Item label="Razão social">{customer.company_name || "—"}</Descriptions.Item>
+          <Descriptions.Item label="Razão social">{person.company_name || "—"}</Descriptions.Item>
         )}
         <Descriptions.Item label={isCompany ? "CNPJ" : "CPF"}>
-          {maskDocument(customer.document_number) || "—"}
+          {maskDocument(person.document_number) || "—"}
         </Descriptions.Item>
         <Descriptions.Item label="Status">
-          <Tag color={customer.is_active ? "success" : "default"}>
-            {customer.is_active ? "Ativo" : "Inativo"}
+          <Tag color={person.is_active ? "success" : "default"}>
+            {person.is_active ? "Ativo" : "Inativo"}
           </Tag>
         </Descriptions.Item>
         <Descriptions.Item label="Observação">
-          <span style={{ whiteSpace: "pre-wrap" }}>{customer.notes || "—"}</span>
+          <span style={{ whiteSpace: "pre-wrap" }}>{person.notes || "—"}</span>
         </Descriptions.Item>
       </Descriptions>
 

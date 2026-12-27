@@ -8,13 +8,13 @@ import { ContactsFields } from "@/components/address-contact/ContactsFields";
 import { FormField } from "@/components/common/FormField";
 import { MaskedInput } from "@/components/common/MaskedInput";
 import { useFeedback } from "@/hooks/useFeedback";
-import { customerSchema, type CustomerFormValues } from "@/schemas/customer-schema";
-import { customerService } from "@/services/customers/customer-service";
-import type { ApiCustomerDetail, PersonType } from "@/types/customer";
+import { personSchema, type PersonFormValues } from "@/schemas/person-schema";
+import type { ApiPersonDetail, PersonType } from "@/types/person";
 import { getApiErrorMessage, getApiFieldErrors } from "@/utils/api-error";
 import { normalizeDocument } from "@/utils/document";
 import { maskCNPJ, maskCPF, onlyDigits } from "@/utils/masks";
-import { toCustomerRequest, toFormValues } from "./customer-form-values";
+import { toFormValues, toPersonRequest } from "./person-form-values";
+import type { PersonRegistry } from "./person-registry";
 
 type TabKey = "data" | "addresses";
 
@@ -27,12 +27,12 @@ const LIST_FIELDS = {
 };
 
 // Campo da tela que corresponde ao apontado pela API, ou null se não houver: o erro vai para a notificação.
-function fieldOnScreen(path: string, values: CustomerFormValues): FieldPath<CustomerFormValues> | null {
+function fieldOnScreen(path: string, values: PersonFormValues): FieldPath<PersonFormValues> | null {
   const item = /^(contacts|addresses)\.(\d+)\.(\w+)$/.exec(path);
   if (item) {
     const list = item[1] as keyof typeof LIST_FIELDS;
     const onScreen = Number(item[2]) < values[list].length && LIST_FIELDS[list].includes(item[3]);
-    return onScreen ? (path as FieldPath<CustomerFormValues>) : null;
+    return onScreen ? (path as FieldPath<PersonFormValues>) : null;
   }
   const isCompany = values.person_type === "J";
   switch (path) {
@@ -51,15 +51,20 @@ function fieldOnScreen(path: string, values: CustomerFormValues): FieldPath<Cust
   }
 }
 
-// Formulário de cliente: sem `customer`, cadastra; com `customer`, edita.
-export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
+interface PersonFormProps {
+  registry: PersonRegistry;
+  person?: ApiPersonDetail;
+}
+
+// Formulário de cliente ou fornecedor: sem `person`, cadastra; com `person`, edita.
+export function PersonForm({ registry, person }: PersonFormProps) {
   const navigate = useNavigate();
   const feedback = useFeedback();
   const [activeTab, setActiveTab] = useState<TabKey>("data");
 
-  const form = useForm<CustomerFormValues>({
-    resolver: zodResolver(customerSchema),
-    defaultValues: toFormValues(customer),
+  const form = useForm<PersonFormValues>({
+    resolver: zodResolver(personSchema),
+    defaultValues: toFormValues(person),
   });
   const {
     control,
@@ -84,17 +89,17 @@ export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
     if (!tabs.includes(activeTab)) setActiveTab(tabs[0]);
   };
 
-  const onSubmit = async (values: CustomerFormValues) => {
+  const onSubmit = async (values: PersonFormValues) => {
     try {
-      const payload = toCustomerRequest(values);
-      if (customer) {
-        await customerService.update(customer.id, payload);
-        feedback.success("Cliente atualizado com sucesso.");
+      const payload = toPersonRequest(values);
+      if (person) {
+        await registry.service.update(person.id, payload);
+        feedback.success(`${registry.singular} atualizado com sucesso.`);
       } else {
-        await customerService.create(payload);
-        feedback.success("Cliente cadastrado com sucesso.");
+        await registry.service.create(payload);
+        feedback.success(`${registry.singular} cadastrado com sucesso.`);
       }
-      navigate("/customers");
+      navigate(registry.path);
     } catch (error) {
       const tabs: TabKey[] = [];
       const otherMessages: string[] = [];
@@ -114,12 +119,15 @@ export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
       feedback.error(
         tabs.length > 0
           ? otherMessages.join(" ")
-          : getApiErrorMessage(error, "Erro ao salvar o cliente. Confira os dados e tente novamente.")
+          : getApiErrorMessage(
+              error,
+              `Erro ao salvar o ${registry.singular.toLowerCase()}. Confira os dados e tente novamente.`
+            )
       );
     }
   };
 
-  const onInvalid = (formErrors: FieldErrors<CustomerFormValues>) => {
+  const onInvalid = (formErrors: FieldErrors<PersonFormValues>) => {
     showTabWithError(Object.keys(formErrors).map(tabOf));
     feedback.error("Confira os campos destacados e tente novamente.");
   };
@@ -221,8 +229,8 @@ export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
                           />
                         </FormField>
                       </Col>
-                      {/* Só na edição: todo cliente nasce ativo. */}
-                      {customer && (
+                      {/* Só na edição: todo cadastro nasce ativo. */}
+                      {person && (
                         <Col xs={24} sm={12}>
                           <FormField label="Ativo" stacked>
                             <Controller
@@ -262,9 +270,9 @@ export function CustomerForm({ customer }: { customer?: ApiCustomerDetail }) {
         />
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 16 }}>
-          <Button onClick={() => navigate("/customers")}>Cancelar</Button>
+          <Button onClick={() => navigate(registry.path)}>Cancelar</Button>
           <Button type="primary" htmlType="submit" loading={isSubmitting}>
-            Salvar Cliente
+            Salvar {registry.singular}
           </Button>
         </div>
       </form>
