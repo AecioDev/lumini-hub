@@ -39,7 +39,7 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 - **COM-001 (formato dos nomes, backend):** iniciais juntas ficam certas em clientes, fornecedores e cidades: "J.R. SOUZA" vira "J.R. Souza", e não mais "J.r. Souza". (testado em 26/12/2026)
 - **CFG-063 (frontend):** com o sistema fora do ar, o login mostrava "Usuário ou senha inválidos."; agora mostra "Sistema indisponível no momento. Tente novamente em alguns minutos.", assim como as telas que exibem o erro da API. Erro interno do servidor no login também tem mensagem própria. (testado em 26/12/2026)
 - **VND-004 (backend):** em Clientes e Fornecedores, o mesmo e-mail não é aceito duas vezes na lista de contatos do mesmo cadastro, sem diferenciar maiúsculas; o erro aponta o contato repetido. O mesmo e-mail em cadastros diferentes e o telefone fixo repetido continuam aceitos. (testado em 27/12/2026)
-- **VND-003 (backend):** a edição de cliente passa a gravar quem alterou, como a de fornecedor. (implementado, aguardando teste)
+- **VND-003 (backend):** a edição de cliente passa a gravar quem alterou, como a de fornecedor. (testado em 27/12/2026)
 - **CFG-058 (certificado A1, backend):** o envio do certificado digital era recusado, mesmo com a senha certa, quando o arquivo estava no formato atual ou trazia os certificados da autoridade. Agora os formatos antigo e atual são lidos, com ou sem esses certificados e nas duas codificações usadas pelos programas emissores (DER e BER), e os dados exibidos são sempre os do titular. Senha incorreta e arquivo inválido têm mensagens separadas. (testado em 27/12/2026)
 
 ## Interno (não afeta o servidor)

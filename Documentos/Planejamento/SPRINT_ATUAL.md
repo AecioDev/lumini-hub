@@ -1,9 +1,9 @@
 # Sprint 1
 
-- **Situação:** Em andamento
+- **Situação:** Fechada
 - **Objetivo:** cadastros de clientes e fornecedores completos
 - **Início:** 23/12/2026 (aprovada pelo usuário)
-- **Data prevista do corte:** sem data, o corte é por escopo
+- **Data prevista do corte:** sem data, o corte é por escopo. Fechada em 27/12/2026, com todos os itens testados pelo usuário
 - **Versão:** definida no release (muda o banco)
 
 ## Itens
@@ -21,7 +21,7 @@
 | CFG-066 | Avisos (toast) mais visíveis | Não tem | Concluído | Testado em 26/12/2026, no computador e no celular |
 | CFG-067 | Título e favoritos no menu do celular | Não tem | Concluído | Testado em 26/12/2026, no computador e no celular |
 | CFG-068 | Logo leva à tela inicial | Não tem | Concluído | Testado em 26/12/2026, no computador e no celular |
-| VND-003 | Edição de cliente grava quem alterou | Concluído | Não tem | Pelo teste automático: não aparece em tela |
+| VND-003 | Edição de cliente grava quem alterou | Concluído | Não tem | Testado em 27/12/2026 |
 | VND-004 | E-mail repetido na lista de contatos | Concluído | Concluído | Testado em 27/12/2026 |
 
 ## Critério de corte
