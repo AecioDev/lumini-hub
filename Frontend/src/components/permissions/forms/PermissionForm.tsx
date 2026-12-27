@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { AutoComplete, Button, Card, Input } from "antd";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { permissionService } from "@/services/permissions/permission-service";
 import { useFeedback } from "@/hooks/useFeedback";
 import {
@@ -14,7 +15,7 @@ interface PermissionFormProps {
   initialValues?: PermissionFormValues;
   submitting: boolean;
   submitLabel: string;
-  onSubmit: (values: PermissionFormValues) => void;
+  onSubmit: (values: PermissionFormValues) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -45,7 +46,7 @@ export function PermissionForm({
   });
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate>
+    <KeyboardForm onSubmit={handleSubmit(onSubmit)}>
       <Card style={{ maxWidth: 480 }}>
         <FormField label="Código da permissão" error={errors.permission}>
           <Controller
@@ -91,6 +92,6 @@ export function PermissionForm({
           {submitLabel}
         </Button>
       </div>
-    </form>
+    </KeyboardForm>
   );
 }

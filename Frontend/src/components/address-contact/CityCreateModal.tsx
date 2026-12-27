@@ -1,8 +1,9 @@
-import { useEffect, useId, type FormEvent } from "react";
+import { useEffect, useId } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Input, Modal, Select } from "antd";
 import { Controller, useForm } from "react-hook-form";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { MaskedInput } from "@/components/common/MaskedInput";
 import { useFeedback } from "@/hooks/useFeedback";
 import { citySchema, type CityFormValues } from "@/schemas/city-schema";
@@ -61,13 +62,6 @@ export function CityCreateModal({ open, initialName, onClose, onSaved }: CityCre
     }
   };
 
-  // No React, o envio se propaga pelos componentes, mesmo com o modal fora do formulário no HTML: sem o
-  // stopPropagation, salvar a cidade enviaria também o cadastro em volta.
-  const handleFormSubmit = (event: FormEvent) => {
-    event.stopPropagation();
-    void handleSubmit(save)(event);
-  };
-
   return (
     <Modal
       title="Nova cidade"
@@ -82,7 +76,7 @@ export function CityCreateModal({ open, initialName, onClose, onSaved }: CityCre
       cancelButtonProps={{ disabled: isSubmitting }}
       width={420}
     >
-      <form id={formId} onSubmit={handleFormSubmit} noValidate>
+      <KeyboardForm id={formId} onSubmit={handleSubmit(save)}>
         <FormField label="Cidade" error={errors.name} required stacked>
           <Controller
             name="name"
@@ -123,7 +117,7 @@ export function CityCreateModal({ open, initialName, onClose, onSaved }: CityCre
             )}
           />
         </FormField>
-      </form>
+      </KeyboardForm>
     </Modal>
   );
 }

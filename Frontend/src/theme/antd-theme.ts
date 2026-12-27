@@ -11,13 +11,21 @@ export const BRAND = {
   gradient: "linear-gradient(135deg, #2563EB 0%, #06B6D4 55%, #7C3AED 100%)",
 } as const;
 
+// Cores de cada tipo de retorno ao usuário, iguais nos dois temas. O antd escurece as dele no tema escuro.
+export const STATUS_COLORS = {
+  success: "#52c41a",
+  error: "#ff4d4f",
+  warning: "#faad14",
+  info: BRAND.cyan,
+} as const;
+
 const SHARED_TOKENS: ThemeConfig["token"] = {
   colorPrimary: BRAND.royal,
-  colorInfo: BRAND.cyan,
+  colorInfo: STATUS_COLORS.info,
   colorLink: BRAND.royal,
-  colorSuccess: "#52c41a",
-  colorWarning: "#faad14",
-  colorError: "#ff4d4f",
+  colorSuccess: STATUS_COLORS.success,
+  colorWarning: STATUS_COLORS.warning,
+  colorError: STATUS_COLORS.error,
   borderRadius: 8,
   fontFamily:
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",

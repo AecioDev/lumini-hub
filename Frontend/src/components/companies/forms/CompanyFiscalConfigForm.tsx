@@ -20,6 +20,7 @@ import {
 import { UploadOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { companyFiscalConfigService } from "@/services/companies/company-fiscal-config-service";
 import {
   companyFiscalConfigSchema,
@@ -181,7 +182,7 @@ export function CompanyFiscalConfigForm({ companyId, companyCnpj }: CompanyFisca
 
   return (
     <div style={{ maxWidth: 720, margin: "0 auto" }}>
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <KeyboardForm onSubmit={handleSubmit(onSubmit)}>
         <Card title="Configuração Fiscal">
           <Row gutter={16}>
             <Col xs={24} sm={12}>
@@ -333,7 +334,7 @@ export function CompanyFiscalConfigForm({ companyId, companyCnpj }: CompanyFisca
             </Button>
           </div>
         </Card>
-      </form>
+      </KeyboardForm>
     </div>
   );
 }

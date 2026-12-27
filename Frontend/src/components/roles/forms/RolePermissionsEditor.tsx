@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Col, Row, Skeleton } from "antd";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { ModulePermissionsPanel, pickDefaultModule } from "@/components/users/forms/ModulePermissionsPanel";
 import { ModuleList } from "./ModuleList";
 import { permissionService } from "@/services/permissions/permission-service";
@@ -80,17 +81,19 @@ export function RolePermissionsEditor({
       </Col>
       <Col xs={24} sm={16} lg={18}>
         <Card title="Permissões">
-          <ModulePermissionsPanel
-            permissionsByModule={permissionsByModule}
-            selectedIds={selectedIds}
-            onChange={setSelectedIds}
-            activeModule={activeModule}
-          />
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 20 }}>
-            <Button type="primary" loading={saving} onClick={() => void handleSave()}>
-              Salvar Permissões
-            </Button>
-          </div>
+          <KeyboardForm onSubmit={handleSave}>
+            <ModulePermissionsPanel
+              permissionsByModule={permissionsByModule}
+              selectedIds={selectedIds}
+              onChange={setSelectedIds}
+              activeModule={activeModule}
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 20 }}>
+              <Button type="primary" htmlType="submit" loading={saving}>
+                Salvar Permissões
+              </Button>
+            </div>
+          </KeyboardForm>
         </Card>
       </Col>
     </Row>

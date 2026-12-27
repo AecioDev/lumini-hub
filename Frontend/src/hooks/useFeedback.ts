@@ -1,5 +1,19 @@
 import { useMemo } from "react";
 import { App as AntdApp } from "antd";
+import { STATUS_COLORS } from "@/theme/antd-theme";
+
+type FeedbackType = keyof typeof STATUS_COLORS;
+
+// Borda na cor do tipo e um leve tom dela sobre o fundo do antd, que já muda com o tema.
+function feedbackStyle(type: FeedbackType) {
+  const color = STATUS_COLORS[type];
+  const tint = `${color}24`; // 14% de opacidade
+  return {
+    border: `1px solid ${color}`,
+    borderRadius: "inherit",
+    backgroundImage: `linear-gradient(${tint}, ${tint})`,
+  };
+}
 
 // Notification (canto superior direito) no lugar do `message` (toast
 // centralizado) — mais legível e não empilha feio quando duas chamadas
@@ -14,15 +28,15 @@ import { App as AntdApp } from "antd";
 export function useFeedback() {
   const { notification } = AntdApp.useApp();
 
-  return useMemo(
-    () => ({
-      success: (description: string, message = "Sucesso") =>
-        notification.success({ message, description }),
-      error: (description: string, message = "Erro") =>
-        notification.error({ message, description }),
-      info: (description: string, message = "Aviso") =>
-        notification.info({ message, description }),
-    }),
-    [notification]
-  );
+  return useMemo(() => {
+    const show = (type: FeedbackType, message: string, description: string) =>
+      notification[type]({ message, description, style: feedbackStyle(type) });
+    return {
+      success: (description: string, message = "Sucesso") => show("success", message, description),
+      error: (description: string, message = "Erro") => show("error", message, description),
+      /** Algo não deu certo ou pede cuidado, mas a ação não falhou. */
+      warning: (description: string, message = "Atenção") => show("warning", message, description),
+      info: (description: string, message = "Informação") => show("info", message, description),
+    };
+  }, [notification]);
 }

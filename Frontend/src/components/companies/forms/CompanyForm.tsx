@@ -5,6 +5,7 @@ import { Button, Card, Input, Select, Switch, Typography, Upload } from "antd";
 import type { UploadProps } from "antd";
 import { DeleteOutlined, UploadOutlined } from "@ant-design/icons";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { companyLogoUrl, companyService } from "@/services/companies/company-service";
 import { getApiErrorMessage } from "@/utils/api-error";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -184,7 +185,7 @@ export function CompanyForm({
     : stagedLogoPreviewUrl ?? (hasLogo && editingId ? `${companyLogoUrl(editingId)}?v=${logoVersion}` : null);
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} noValidate>
+    <KeyboardForm onSubmit={handleSubmit(handleFormSubmit)}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <Card>
           <FormField label="Razão Social" error={errors.legal_name}>
@@ -323,6 +324,6 @@ export function CompanyForm({
           </Button>
         </div>
       </div>
-    </form>
+    </KeyboardForm>
   );
 }

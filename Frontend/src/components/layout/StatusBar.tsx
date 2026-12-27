@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Tag, theme } from "antd";
+import { useHasKeyboardForm } from "@/components/common/keyboard-form-store";
 import { Logo } from "@/components/layout/Logo";
+import { BREAKPOINT_TABLET } from "@/components/layout/layout-constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useThemeMode } from "@/contexts/ThemeContext";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { authService } from "@/services/auth/auth-service";
 import { CHROME_BG } from "@/theme/antd-theme";
 import type { ApiVersionInfo } from "@/types/version";
@@ -21,13 +24,15 @@ const ENVIRONMENTS: Record<string, { label: string; color: string }> = {
 };
 
 // Barra de status fixa no rodapé do app: versão do sistema, versão do banco, empresa ativa (só leitura:
-// a troca é no pé do menu lateral) e ambiente. Outras informações do sistema entram aqui com o tempo. Se a consulta falhar, a barra
+// a troca é no pé do menu lateral), dica de teclado dos formulários e ambiente. Outras informações do sistema entram aqui com o tempo. Se a consulta falhar, a barra
 // continua no lugar, vazia, para o layout não pular.
 export function StatusBar() {
   const { token } = theme.useToken();
   const { mode } = useThemeMode();
   const { user } = useAuth();
   const companyName = user?.active_company_name;
+  const hasRoomForHint = useMediaQuery(`(min-width: ${BREAKPOINT_TABLET}px)`);
+  const showKeyboardHint = useHasKeyboardForm() && hasRoomForHint;
   const [info, setInfo] = useState<ApiVersionInfo | null>(null);
 
   useEffect(() => {
@@ -104,11 +109,14 @@ export function StatusBar() {
         )}
       </div>
 
-      {environment && (
-        <Tag color={environment.color} style={{ margin: 0, flexShrink: 0 }}>
-          {environment.label}
-        </Tag>
-      )}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+        {showKeyboardHint && <span>Enter: próximo campo · Ctrl + Enter: salvar</span>}
+        {environment && (
+          <Tag color={environment.color} style={{ margin: 0 }}>
+            {environment.label}
+          </Tag>
+        )}
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { Alert, Button, Card, Col, Divider, Input, InputNumber, Row, Select, Space, Switch, Typography } from "antd";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { emailConfigSchema, testEmailSchema, type EmailConfigFormValues } from "@/schemas/email-config-schema";
 import { getApiErrorMessage } from "@/utils/api-error";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -120,7 +121,7 @@ export function SmtpConfigForm({
   return (
     <div style={{ maxWidth: 720, margin: "0 auto" }}>
       {notice}
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <KeyboardForm onSubmit={handleSubmit(onSubmit)}>
         <Card title={title}>
           <Row gutter={16}>
             <Col xs={24}>
@@ -272,7 +273,7 @@ export function SmtpConfigForm({
             </div>
           )}
         </Card>
-      </form>
+      </KeyboardForm>
 
       {canEdit && (
         <Card title="E-mail de teste" style={{ marginTop: 16 }}>

@@ -35,7 +35,7 @@ export function CreatePermissionPage() {
       <PermissionForm
         submitting={submitting}
         submitLabel="Criar Permissão"
-        onSubmit={(values) => void handleSubmit(values)}
+        onSubmit={handleSubmit}
         onCancel={() => navigate("/settings/roles?tab=permissoes")}
       />
     </div>

@@ -37,7 +37,7 @@ export function CreateRolePage() {
       <RoleForm
         submitting={submitting}
         submitLabel="Criar Perfil"
-        onSubmit={(values) => void handleSubmit(values)}
+        onSubmit={handleSubmit}
         onCancel={() => navigate("/settings/roles")}
       />
     </div>

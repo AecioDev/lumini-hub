@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { Alert, Button, Card, Col, Input, Row } from "antd";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { integrationConfigService } from "@/services/integrations/integration-config-service";
 import { useFeedback } from "@/hooks/useFeedback";
 import {
@@ -49,7 +50,7 @@ export function IntegrationSettingsForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate>
+    <KeyboardForm onSubmit={handleSubmit(onSubmit)}>
       {!canEdit && (
         <Alert
           type="info"
@@ -127,6 +128,6 @@ export function IntegrationSettingsForm({
           </Button>
         </div>
       )}
-    </form>
+    </KeyboardForm>
   );
 }

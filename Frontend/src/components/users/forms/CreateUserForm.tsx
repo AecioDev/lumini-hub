@@ -4,6 +4,7 @@ import { Controller, useForm, useWatch, type FieldErrors } from "react-hook-form
 import { Button, Card, Col, Input, Row, Select, Skeleton, Switch, Tabs, Typography } from "antd";
 import { useNavigate } from "react-router-dom";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { AccessDeniedResult } from "@/components/common/AccessDeniedResult";
 import {
   ModulePermissionsPanel,
@@ -237,7 +238,7 @@ export function CreateUserForm() {
         );
       } else {
         // O usuário existe; só o e-mail falhou. "Reenviar convite" (na lista de usuários) manda um link para ele criar a senha.
-        feedback.info(
+        feedback.warning(
           `Usuário criado, mas o e-mail não foi enviado: ${created.email_error ?? "falha no envio do e-mail"}. Use "Reenviar convite" na lista de usuários.`,
           "E-mail não enviado"
         );
@@ -280,7 +281,7 @@ export function CreateUserForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
+    <KeyboardForm onSubmit={handleSubmit(onSubmit, onInvalid)}>
       <Tabs
         activeKey={activeTab}
         onChange={(key) => setActiveTab(key as "dados" | "permissoes")}
@@ -500,6 +501,6 @@ export function CreateUserForm() {
           Salvar Usuário
         </Button>
       </div>
-    </form>
+    </KeyboardForm>
   );
 }

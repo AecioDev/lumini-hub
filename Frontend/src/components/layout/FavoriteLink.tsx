@@ -2,6 +2,7 @@ import { StarFilled } from "@ant-design/icons";
 import { Icon } from "@iconify/react";
 import { Button, Tooltip } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
+import { BRAND } from "@/theme/antd-theme";
 import type { ApiUserMenuItem } from "@/types/menu";
 
 interface FavoriteLinkProps {
@@ -29,7 +30,16 @@ export function FavoriteLink({ item, showLabel, variant }: FavoriteLinkProps) {
         onClick={() => navigate(item.href)}
         aria-label={item.name}
         aria-current={active ? "page" : undefined}
-        style={variant === "list" ? { width: "100%", justifyContent: "flex-start" } : undefined}
+        style={
+          variant === "list"
+            ? {
+                width: "100%",
+                justifyContent: "flex-start",
+                // A tela atual fica como o item selecionado do menu.
+                ...(active && { background: BRAND.royal, color: "#fff" }),
+              }
+            : undefined
+        }
       >
         {showLabel ? item.name : null}
       </Button>

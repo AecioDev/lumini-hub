@@ -2,13 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { Button, Card, Input } from "antd";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { roleSchema, type RoleFormValues } from "@/schemas/role-schema";
 
 interface RoleFormProps {
   initialValues?: RoleFormValues;
   submitting: boolean;
   submitLabel: string;
-  onSubmit: (values: RoleFormValues) => void;
+  onSubmit: (values: RoleFormValues) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -29,7 +30,7 @@ export function RoleForm({
   });
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate>
+    <KeyboardForm onSubmit={handleSubmit(onSubmit)}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <Card>
           <FormField label="Nome do perfil" error={errors.name}>
@@ -57,6 +58,6 @@ export function RoleForm({
           </Button>
         </div>
       </div>
-    </form>
+    </KeyboardForm>
   );
 }

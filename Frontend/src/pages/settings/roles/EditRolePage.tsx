@@ -75,7 +75,7 @@ export function EditRolePage() {
                   initialValues={{ name: role.name, description: role.description }}
                   submitting={submitting}
                   submitLabel="Salvar Perfil"
-                  onSubmit={(values) => void handleSubmit(values)}
+                  onSubmit={handleSubmit}
                   onCancel={() => navigate("/settings/roles")}
                 />
               ),

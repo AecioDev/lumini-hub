@@ -72,7 +72,7 @@ export function EditPermissionPage() {
           }}
           submitting={submitting}
           submitLabel="Salvar Permissão"
-          onSubmit={(values) => void handleSubmit(values)}
+          onSubmit={handleSubmit}
           onCancel={() => navigate("/settings/roles?tab=permissoes")}
         />
       )}

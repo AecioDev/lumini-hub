@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { AddressesFields } from "@/components/address-contact/AddressesFields";
 import { ContactsFields } from "@/components/address-contact/ContactsFields";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { MaskedInput } from "@/components/common/MaskedInput";
 import { useFeedback } from "@/hooks/useFeedback";
 import { personSchema, type PersonFormValues } from "@/schemas/person-schema";
@@ -134,7 +135,7 @@ export function PersonForm({ registry, person }: PersonFormProps) {
 
   return (
     <FormProvider {...form}>
-      <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
+      <KeyboardForm onSubmit={handleSubmit(onSubmit, onInvalid)}>
         <Tabs
           activeKey={activeTab}
           onChange={(key) => setActiveTab(key as TabKey)}
@@ -153,6 +154,8 @@ export function PersonForm({ registry, person }: PersonFormProps) {
                             control={control}
                             render={({ field }) => (
                               <Radio.Group
+                                // Com o mesmo `name`, as setas do teclado trocam a opção.
+                                name={field.name}
                                 value={field.value}
                                 optionType="button"
                                 options={[
@@ -275,7 +278,7 @@ export function PersonForm({ registry, person }: PersonFormProps) {
             Salvar {registry.singular}
           </Button>
         </div>
-      </form>
+      </KeyboardForm>
     </FormProvider>
   );
 }

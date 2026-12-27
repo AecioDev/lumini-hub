@@ -4,6 +4,7 @@ import { Controller, useForm, type FieldErrors } from "react-hook-form";
 import { Button, Card, Col, Input, Row, Select, Skeleton, Switch, Tabs } from "antd";
 import { useNavigate } from "react-router-dom";
 import { FormField } from "@/components/common/FormField";
+import { KeyboardForm } from "@/components/common/KeyboardForm";
 import { AccessDeniedResult } from "@/components/common/AccessDeniedResult";
 import {
   ModulePermissionsPanel,
@@ -250,7 +251,7 @@ export function EditUserForm({ userId }: { userId: number }) {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
+    <KeyboardForm onSubmit={handleSubmit(onSubmit, onInvalid)}>
       <Tabs
         activeKey={activeTab}
         onChange={(key) => setActiveTab(key as "dados" | "permissoes")}
@@ -405,6 +406,6 @@ export function EditUserForm({ userId }: { userId: number }) {
           Salvar Usuário
         </Button>
       </div>
-    </form>
+    </KeyboardForm>
   );
 }
