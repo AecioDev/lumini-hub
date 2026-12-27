@@ -6,6 +6,25 @@ Este módulo trata do isolamento de dados entre **clientes/tenants diferentes** 
 
 ---
 
+## Decisões de 27/12/2026
+
+- **Público:** varejo, com foco em construção civil. Porte dos clientes ainda desconhecido e nenhum cliente com data prevista.
+- **O Lumini Hub não gerencia os bancos.** Isso fica num **sistema de gestão separado**, a ser criado. Divisão inicial, confirmada pelo usuário:
+
+| Sistema de gestão (separado) | Lumini Hub |
+|---|---|
+| Criar banco, domínio e HTTPS do cliente | Funcionar com a configuração que recebe (banco, domínio, chaves) |
+| Backup, restauração e aviso de falha de cada banco | Dizer o que precisa ser guardado junto (chave de criptografia, versão) |
+| Decidir quando atualizar cada cliente e controlar a versão de cada banco | Migrações versionadas e recusa de subir com o banco atrasado |
+| Alertas reunidos de todos os clientes | Rota de saúde e versão, para ser consultada |
+| Assinatura, aceite comercial e encerramento do cliente (exportar e apagar o banco) | Aceite de cada usuário e pedidos de titulares dentro do cliente |
+
+- **Backup, requisitos do sistema de gestão:** padrão de uma cópia por dia, guardada por 7 dias, por nossa conta; o cliente pode baixar a cópia para a estrutura dele; intervalo menor é serviço pago. Uma chave de criptografia própria para cada cliente.
+- **Pergunta 3** (quem cria o banco), respondida: o sistema de gestão. O como ainda não foi desenhado.
+- **Pergunta 5** (instalação por cliente ou serviços compartilhados), **em aberto**: o usuário está mais inclinado aos serviços compartilhados, trocando a conexão de banco, e decide ao montar o plano deste módulo. Até lá, o sistema segue como está. As demais perguntas continuam abertas.
+
+---
+
 ## ❓ Perguntas em aberto (sem decisão tomada, sem desenho de solução — revisitar quando um segundo cliente real estiver no horizonte)
 
 Registradas em 2026-09-13, movidas de `plano_empresa.md` pra este módulo próprio. Não é escopo de nenhum módulo ainda — desenhar a solução agora seria prematuro.
