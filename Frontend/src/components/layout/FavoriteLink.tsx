@@ -1,5 +1,5 @@
 import { StarFilled } from "@ant-design/icons";
-import { Icon } from "@iconify/react";
+import { AppIcon } from "@/components/common/AppIcon";
 import { Button, Tooltip } from "antd";
 import { useLocation, useNavigate } from "react-router-dom";
 import { BRAND } from "@/theme/antd-theme";
@@ -18,7 +18,7 @@ export function FavoriteLink({ item, showLabel, variant }: FavoriteLinkProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const active = item.href === pathname;
-  const icon = item.icon ? <Icon icon={item.icon} width={18} height={18} /> : <StarFilled />;
+  const icon = item.icon ? <AppIcon name={item.icon} width={18} height={18} /> : <StarFilled />;
 
   return (
     <Tooltip title={showLabel ? undefined : item.name}>

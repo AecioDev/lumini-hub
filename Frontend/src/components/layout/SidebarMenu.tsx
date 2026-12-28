@@ -1,5 +1,5 @@
 import { StarFilled, StarOutlined } from "@ant-design/icons";
-import { Icon } from "@iconify/react";
+import { AppIcon } from "@/components/common/AppIcon";
 import { Menu, type MenuProps } from "antd";
 import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -58,9 +58,7 @@ function buildAntdMenuItems(
 ): MenuProps["items"] {
   return nodes.map((node) => {
     itemsById.set(menuKey(node), node);
-    const icon = node.icon ? (
-      <Icon icon={node.icon} width={16} height={16} />
-    ) : undefined;
+    const icon = <AppIcon name={node.icon} width={16} height={16} />;
 
     if (node.children && node.children.length > 0) {
       return {

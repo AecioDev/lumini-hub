@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon } from "@iconify/react";
+import { AppIcon } from "@/components/common/AppIcon";
 import { Drawer, List, Typography } from "antd";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFeedback } from "@/hooks/useFeedback";
@@ -95,7 +95,7 @@ export function ActiveCompanySwitcher({ collapsed }: ActiveCompanySwitcherProps)
             style={{ width: 22, height: 22, objectFit: "contain", flexShrink: 0 }}
           />
         ) : (
-          <Icon icon="ph:buildings" width={22} height={22} style={{ flexShrink: 0, opacity: 0.85 }} />
+          <AppIcon name="ph:buildings" width={22} height={22} style={{ flexShrink: 0, opacity: 0.85 }} />
         )}
         {!collapsed && (
           <>
@@ -111,8 +111,8 @@ export function ActiveCompanySwitcher({ collapsed }: ActiveCompanySwitcherProps)
               {user?.active_company_name || "—"}
             </span>
             {canSwitch && (
-              <Icon
-                icon="ph:swap"
+              <AppIcon
+                name="ph:swap"
                 width={16}
                 height={16}
                 style={{ flexShrink: 0, opacity: 0.6 }}
@@ -151,14 +151,14 @@ export function ActiveCompanySwitcher({ collapsed }: ActiveCompanySwitcherProps)
                       style={{ width: 20, height: 20, objectFit: "contain" }}
                     />
                   ) : (
-                    <Icon icon="ph:buildings" width={20} height={20} />
+                    <AppIcon name="ph:buildings" width={20} height={20} />
                   )
                 }
                 title={company.name}
               />
               {switching === company.id && <Text type="secondary">Trocando...</Text>}
               {company.id === user?.active_company_id && (
-                <Icon icon="ph:check-circle-fill" width={18} height={18} color="#52c41a" />
+                <AppIcon name="ph:check-circle-fill" width={18} height={18} color="#52c41a" />
               )}
             </List.Item>
           )}

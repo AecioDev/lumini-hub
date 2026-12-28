@@ -1,115 +1,85 @@
-# Tarefa de frontend: CNPJ com letras em Empresas e e-mail repetido nos contatos
+# Tarefa de frontend: telas carregadas sob demanda e ícones dentro do sistema
 
-- **Sprint:** 1
+- **Sprint:** 2
 - **Situação:** Concluída (rodada 1)
-- **IDs:** CFG-058 (tela de Empresas) e VND-004 (tela)
-- **Escrita em:** 26/12/2026
-- **Áreas:** `.claude/rules/frontend.md`
-- **Depende de:** backend do CFG-058, aprovado e em commit (`1257c7b`). O backend do VND-004 está em `TASK_BACKEND.md` e pode andar ao mesmo tempo; a tela não precisa esperar por ele
+- **IDs:** CFG-074 (telas) e CFG-078 (ícones)
+- **Escrita em:** 28/12/2026
+- **Área:** só `Frontend/`, mais as regras em `.claude/rules/frontend.md`, `.claude/rules/menu.md` e `GEMINI.md`
+- **Depende de:** nada. Sem mudança de API, banco, permissão ou rota.
 
 ## Objetivo
 
-Cadastrar empresas com o novo CNPJ da Receita, com máscara e validação iguais às de Clientes e Fornecedores, e não aceitar o mesmo e-mail duas vezes na lista de contatos de um cadastro.
+O sistema abre baixando só o necessário para a primeira tela, e os ícones do menu não dependem mais de um serviço da internet.
 
 ## Situação atual
 
-- O CNPJ de empresa é um campo de texto sem máscara, e a tela só confere se está preenchido na Matriz.
-- A lista de empresas mostra o CNPJ sem pontuação, e a busca só o acha digitado do mesmo jeito.
-- A comparação do certificado com o CNPJ da empresa usa só os números: ignora as letras e pode dizer que confere quando não confere.
-- Na lista de contatos, só o celular repetido é recusado.
+- `src/routes/router.tsx` importa as 25 telas de uma vez. O build gera um único JavaScript de 1,7 MB.
+- `@iconify/react` busca os ícones em `api.iconify.design` na hora do uso. É usado em `SidebarMenu.tsx`, `FavoriteLink.tsx` e `ActiveCompanySwitcher.tsx`.
+- O nome do ícone do menu vem do banco (`menu_items.icon`). Todos os do seed e das migrações são da família `ph:` (Phosphor).
 
-## O que entra
+## Decisões fechadas: CFG-074
 
-### Empresas (CFG-058)
-- **Campo CNPJ:** `MaskedInput` com `maskCNPJ` e `normalizeDocument`, como em `PersonForm`. O formulário guarda e envia sem pontuação, com letras maiúsculas. O texto de ajuda da vinculada ("Deixe em branco...") continua.
-- **Validação:** `isValidCNPJ` no `company-schema.ts`, com "CNPJ inválido". Continua obrigatório só na Matriz; vazio é aceito na vinculada.
-- **Erro da API** no cadastro e na edição (ex.: "CNPJ já está em uso"): aparece no campo certo, por `getApiFieldErrors`, além do aviso. Se a gravação falhar, o logo pendente continua sem ser enviado, como hoje.
-- **Empresa antiga com CNPJ inválido:** a tela abre com o valor atual, e ao salvar o erro aparece no CNPJ.
-- **Lista:** CNPJ com máscara na tabela e nos cartões. A busca acha o CNPJ com ou sem pontuação, em maiúsculas ou minúsculas, inteiro ou em parte. Busca só com pontuação não pode trazer tudo.
-- **Certificado:** a comparação com o CNPJ da empresa usa `normalizeDocument`, com as letras.
-- Vale também para o cadastro da primeira empresa (`CompanySelectionGate`), que usa o mesmo formulário.
+1. Cada página de `src/pages/` vira um arquivo próprio, carregado quando a rota abre. Ficam no pacote inicial só `LoginPage`, os layouts e as proteções de rota.
+2. **Sem permissão, a tela não é baixada:** o `RequirePermission` decide antes.
+3. **Enquanto carrega:** menu, cabeçalho e barra de status continuam na tela; só a área do conteúdo mostra um `Skeleton` do antd. Vale também na primeira abertura e nas telas do `AuthLayout`. Atenção ao `v7_startTransition` do `App.tsx`: com ele, a tela antiga pode ficar parada, sem nenhum sinal, até a nova chegar. O clique precisa ter resposta visível. Em carregamento instantâneo, evitar o skeleton piscando.
+4. **Versão nova publicada com a aba aberta:** o arquivo antigo da tela deixa de existir. A página se recarrega **uma vez**, sozinha, e abre a tela em que o usuário clicou. O servidor responde com o `index.html` no lugar do arquivo que falta (`deploy/Caddyfile`), então a falha pode ser de tipo de conteúdo, não 404.
+5. **Se falhar de novo, ou sem internet:** mensagem "Não foi possível carregar esta tela. Verifique a conexão e tente novamente.", com o botão "Tentar novamente", sem laço de recarga. O menu continua funcionando, e ir para outra tela já carregada tira a mensagem.
+6. Um erro de programação dentro de uma tela **não** pode ser confundido com falha de carregamento nem causar recarga.
+7. Nenhuma biblioteca nova para isto. Sem divisão manual de bibliotecas (`manualChunks`), a menos que o ganho seja medido e explicado no resumo.
 
-### E-mail repetido (VND-004), em Clientes e Fornecedores
-- No `contactsSchema`: o mesmo e-mail duas vezes na lista é recusado, sem diferenciar maiúsculas nem espaços nas pontas, com "Este e-mail está repetido na lista de contatos" no item repetido (o segundo em diante).
-- O telefone fixo pode repetir na lista. O e-mail repetido em outro cadastro continua aceito.
+## Decisões fechadas: CFG-078
 
-### Documentação
-- `CLAUDE.md` e `GEMINI.md` (menos de 24.000 bytes) dizem que a tela de Empresas ainda só aceita números: atualizar. Regra do e-mail em `frontend.md`, se houver onde.
+1. Os ícones usados ficam num arquivo do projeto, só com os necessários: os do seed e das migrações de menu e os citados no código. **Não** empacotar a família inteira.
+2. Usar a versão sem rede da biblioteca atual (`@iconify/react/offline`), para que **nenhum** pedido saia para fora, nem com ícone desconhecido.
+3. Um componente único para ícone, usado nos três lugares. Ícone fora da lista ou vazio mostra um ícone neutro da mesma família no menu; nos favoritos, vazio continua com a estrela, como hoje.
+4. Tamanho, cor e alinhamento iguais aos atuais.
+5. Os dados dos ícones vêm do pacote oficial da família (`@iconify-json/ph`), copiados para o arquivo do projeto, com a licença citada em comentário. O pacote não fica como dependência do projeto.
+6. Registrar em `menu.md` que ícone novo no menu precisa entrar nesse arquivo.
 
-## O que fica de fora
+## Fica de fora
 
-- `Backend/`, dados fiscais da empresa e consulta de CNPJ na Receita.
-- Outras mudanças no layout de Empresas.
-
-## Arquivos esperados
-
-- `schemas/company-schema.ts` e `schemas/address-contact-schema.ts`
-- `components/companies/CompaniesTable.tsx`, `forms/CompanyForm.tsx`, `forms/CompanyFiscalConfigForm.tsx`
-- `hooks/useCreateCompany.ts` e `pages/settings/companies/EditCompanyPage.tsx`, para o erro no campo
+- Cache no servidor (CFG-075), tempo limite do axios (CFG-077) e tela de administração do menu (CFG-039).
+- Trocar os ícones do antd ou qualquer visual. Mudança de rota, permissão ou `menu_items`.
 
 ## Critérios de aceite
 
-1. Matriz com `12.ABC.345/01DE-35`, digitado em minúsculas ou colado com pontuação, é salva e aparece com máscara na lista.
-2. CNPJ com dígito errado é barrado na tela, no campo. Matriz sem CNPJ também; vinculada sem CNPJ é salva.
-3. CNPJ de outra empresa: a mensagem da API aparece no campo do CNPJ, ao criar e ao editar.
-4. A busca acha a empresa por `12.ABC`, `12abc` e pelo nome.
-5. Certificado com CNPJ de letras diferentes das da empresa aparece como divergente; com o mesmo, confere.
-6. Enter, Ctrl + Enter, logo e vínculo continuam funcionando no formulário de Empresas.
-7. `Contato@x.com` e `contato@X.com` na mesma lista: erro no segundo. Trocando um deles, salva. O mesmo telefone fixo duas vezes é aceito.
-8. Tudo funciona no celular, sem nada rolando de lado.
+1. `pnpm build` gera um arquivo por tela, e o JavaScript inicial fica menor. O resumo traz o tamanho antes e depois (total e o baixado até o login).
+2. Todas as rotas atuais continuam iguais: endereço, permissão, título e botão voltar do navegador.
+3. Decisões 3 a 6 do CFG-074 atendidas.
+4. `api.iconify.design` não aparece em `dist/`, e os ícones do menu, dos favoritos e do seletor de empresa continuam iguais.
+5. Todo ícone citado no seed, nas migrações e no código existe no arquivo.
+6. `pnpm build` e `pnpm lint` sem erros e sem avisos novos (hoje são 7 avisos antigos).
+7. Regra registrada em `frontend.md`: tela nova entra no `router.tsx` sob demanda. `GEMINI.md` em dia, abaixo de 24.000 bytes.
 
-## Verificação
+## Divisão dos testes (para não repetir)
 
-Em `Frontend/`:
-
-```powershell
-pnpm build
-pnpm lint
-```
-
-O uso no navegador é conferido pelo usuário; o Executor informa o que não pôde verificar.
-
-**A tarefa de backend pode estar em andamento na mesma pasta.** Não toque em `Backend/` nem em `TASK_BACKEND.md`, e nos arquivos comuns altere só as linhas desta tarefa.
-
-Ao terminar: linhas do CFG-058 (frontend) e do VND-004 (frontend) no `PROXIMA_VERSAO.md` e a nota `(frontend implementado, aguardando teste)` nos dois itens do `BACKLOG.md`, mantendo `[ ]`.
+- **Executor:** `pnpm build`, `pnpm lint`, critérios 1, 4 e 5 por busca no `dist/`.
+- **Revisor:** leitura crítica das decisões 3 a 6 do CFG-074 (laço de recarga, navegação durante a carga, erro comum de tela) e critérios 2, 3 e 7. Rodar de novo só o que gerar dúvida.
+- **Usuário:** comportamento no navegador, no PC e no celular. Sem automação de navegador.
 
 ## Andamento
 
-### Resumo Executor: rodada 1 (26/12/2026)
-- **CFG-058, campo:** CNPJ com `MaskedInput` e `isValidCNPJ`; guarda e envia sem pontuação, em maiúsculas. Obrigatório só na Matriz. Vale para o cadastro, a edição e a primeira empresa.
-- **CFG-058, erro da API:** o `CompanyForm` marca o campo que a API apontar (CNPJ, razão social, nome fantasia ou vínculo), além do aviso. Para isso, o `useCreateCompany` passou a repassar o erro. O logo pendente continua sem ser enviado quando a gravação falha.
-- **CFG-058, lista e certificado:** CNPJ com máscara na tabela e nos cartões; a busca o acha com ou sem pontuação, em maiúsculas ou minúsculas, e só pontuação não acha CNPJ nenhum. A comparação do certificado usa as letras.
-- **VND-004:** e-mail repetido recusado no `contactsSchema`, do segundo em diante; ao corrigir qualquer um dos dois, o erro sai. O telefone fixo pode repetir.
-- **Corrigido junto:** as duas telas que criam empresa não devolviam a promessa da gravação, então a proteção do `KeyboardForm` contra gravar duas vezes (CFG-065) não valia por completo nelas. Agora vale.
-- **Arquivos alterados:** `company-schema.ts`, `address-contact-schema.ts`, `CompaniesTable.tsx`, `CompanyForm.tsx`, `CompanyFiscalConfigForm.tsx`, `CompanySelectionGate.tsx`, `ContactsFields.tsx` (só comentário), `useCreateCompany.ts`, `CreateCompanyPage.tsx`, `EditCompanyPage.tsx`, `CLAUDE.md`, `GEMINI.md`, `frontend.md`, `PROXIMA_VERSAO.md`, `BACKLOG.md` e este arquivo.
-- **Validação:** `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. 53 testes temporários (jsdom, API simulada, fora do repositório) passaram: os 45 anteriores e 8 novos, de criar, editar, primeira empresa, logo, lista e busca (tabela e cartões), certificado e contatos.
-- **Não verificado / avisos:**
-  - Nada foi visto no navegador nem com a API real, inclusive o celular.
-  - Se a Matriz sem CNPJ der erro e a pessoa escolher um vínculo, a mensagem "CNPJ é obrigatório" continua no campo até salvar de novo ou mexer no CNPJ. Não impede salvar, e já era assim.
+### Resumo Executor: rodada 1 (28/12/2026)
+- **Feito:** cada tela entra no router por `lazyScreen`, com um `Suspense` próprio (novo a cada tela, por isso o skeleton aparece mesmo com `v7_startTransition`; só após 400 ms, antes disso a área fica em branco). Falha de carregamento (só as mensagens de import dos navegadores; outro erro segue como hoje): se o servidor responde (`HEAD index.html`) e a tela ainda não recarregou (marca em `sessionStorage` por tela, apagada quando ela carrega), recarrega; senão, mensagem com "Tentar novamente", que só recarrega com o servidor respondendo. Ícones: `AppIcon` + `icons-data.ts` (29, com o neutro `ph:circle` e os do histórico do seed), via `@iconify/react/offline`.
+- **Arquivos alterados:** `routes/{router,lazyScreen}.tsx`, `components/common/{AppIcon.tsx,ScreenFallbacks.tsx,icons-data.ts}`, `utils/server-reachable.ts`, `SidebarMenu`, `FavoriteLink`, `ActiveCompanySwitcher`, `frontend.md`, `menu.md`, `GEMINI.md`.
+- **Validação:** `pnpm build` ok; `pnpm lint` 0 erros e os 7 avisos antigos. JS antes: 1 arquivo, 1.690 kB (527 gzip). Depois: 52 arquivos, total 1.714 kB (566 gzip); inicial até o login 1.251 kB (399 gzip). Nenhum `api.iconify.design` no build; os 28 ícones citados em seed, migrações e código estão no arquivo.
+- **Não verificado / avisos:** nada testado em navegador (skeleton, recarga, sem conexão, visual dos ícones). Resta o aviso do Vite de arquivo acima de 500 kB (bibliotecas no pacote inicial; sem `manualChunks`). O `pnpm build` regravou o `dist/`.
 
-### Resumo Revisor: rodada 1 (27/12/2026): APROVADO
-- **CFG-058, campo e validação:** de acordo. Máscara e regra iguais às de Clientes e Fornecedores; digitado em minúsculas ou colado com pontuação, vai sem pontuação e em maiúsculas. Dígito errado e Matriz sem CNPJ são barrados no campo; vinculada sem CNPJ passa. Empresa antiga com CNPJ inválido abre com o valor atual e dá o erro ao salvar.
-- **CFG-058, erro da API:** "CNPJ já está em uso" aparece no campo ao criar, ao editar e na primeira empresa; os nomes dos campos conferem com os do backend. Com a gravação recusada, o logo pendente não é enviado e continua selecionado.
-- **CFG-058, lista e certificado:** CNPJ com máscara na tabela e nos cartões; a busca acha com ou sem pontuação, em minúsculas, em parte e pelo nome, e só pontuação não traz nada. Certificado com letras diferentes diverge; com o mesmo CNPJ, confere.
-- **VND-004:** de acordo em Clientes e em Fornecedores. O erro fica do segundo e-mail em diante, sem diferenciar maiúsculas nem espaços nas pontas; trocar qualquer um dos dois resolve, e os IDs dos contatos se mantêm. Telefone fixo repetido é aceito, e celular repetido continua barrado.
-- **Corrigido junto pelo Executor:** devolver a promessa da gravação nas duas telas que criam empresa. É necessário para o erro no campo e cabe na tarefa; o envio repetido durante a gravação cria uma empresa só.
-- **Conferido também:** escopo, `BACKLOG.md` em `[ ]` com as notas, `PROXIMA_VERSAO.md`, `CLAUDE.md`, `frontend.md` e `GEMINI.md` (19.657 bytes). `pnpm build` passou; `pnpm lint` com 0 erros e os mesmos 7 avisos em arquivos fora da tarefa. Testes próprios fora do repositório (jsdom, API simulada): 41 novos passaram, e os 244 das tarefas anteriores foram repetidos e passaram. Há mudanças no `Backend/` (VND-003 e VND-004), de outra tarefa, não revisadas.
-- **Aviso, sem correção pedida:** a mensagem "CNPJ é obrigatório" que fica no campo depois de escolher um vínculo, citada pelo Executor, já era assim e não impede salvar.
-- **Para o teste do usuário (não verificado no navegador nem com a API real):** cadastro, lista e busca de Empresas no computador e no celular; CNPJ de outra empresa, ao criar e ao editar; certificado de verdade; e-mail repetido em Clientes e em Fornecedores.
+### Resumo Revisor: rodada 1 (28/12/2026): APROVADO
+- **Conferido (leitura do código):** sem laço de recarga (uma por tela; `sessionStorage` com exceção = nenhuma recarga); mensagens de import de Chrome/Edge, Firefox, Safari (inclusive MIME) e de CSS do Vite cobertas; a recarga abre a tela clicada e não ocorre se o usuário já saiu dela, então não descarta formulário; erro de programação não recarrega; `RequirePermission` decide antes do download; no router só mudaram os `element`; nenhum outro arquivo importa páginas; `AppIcon` offline, com os 29 ícones em 256x256; regra em `frontend.md` e `GEMINI.md` com 20.183 bytes. Build e lint não repetidos.
+- **Avisos (não pedem correção):** na primeira abertura de cada tela a área do conteúdo fica em branco por cerca de 300 ms; se uma tela nunca carregar após a recarga automática, a marca dela fica na aba, e uma falha futura mostra a mensagem com "Tentar novamente" em vez de recarregar sozinha; item de menu sem ícone agora mostra o círculo neutro (decisão 3).
+- **Não verificado:** nada em navegador (skeleton, recarga, sem conexão, visual dos ícones).
 
-### Resumo PO: rodada 1 (27/12/2026): LIBERADA PARA TESTE
-- **Conferido:** resumos e código. `pnpm build` passou e `pnpm lint` ficou com 0 erros. A mensagem "CNPJ é obrigatório" que fica até salvar de novo está aceita.
-- **Antes de testar:** fechar as janelas dos serviços e rodar o `run_services.bat`.
-- **Roteiro, no computador:**
-  1. Nova empresa com `12.abc.345/01de-35`, digitado em minúsculas: fica em maiúsculas e com máscara, salva e aparece assim na lista.
-  2. CNPJ com o último dígito errado: barrado no campo. Matriz sem CNPJ: barrada. Vinculada sem CNPJ: salva.
-  3. CNPJ de outra empresa, ao criar e ao editar: a mensagem aparece no campo.
-  4. Buscar por `12.ABC`, `12abc` e pelo nome.
-  5. Editar uma empresa antiga: com CNPJ inválido, pede a correção; com válido, salva. Trocar o logo na mesma edição.
-  6. Se houver certificado A1 enviado: "Confere" ou "Diverge" conforme o CNPJ da empresa.
-  7. Cliente e fornecedor com o mesmo e-mail duas vezes, um em maiúsculas: erro no segundo. Trocando, salva. O mesmo telefone fixo duas vezes: aceita.
-  8. O mesmo e-mail em dois clientes: aceita.
-- **Roteiro, no celular:** itens 1, 4 e 7, sem nada rolando de lado.
+### Resumo PO: rodada 1 (28/12/2026): LIBERADA PARA TESTE
+- **Conferido:** resumos, carregamento das telas, recarga e ícone único. Tipos sem erros; lint com 0 erros e os 7 avisos antigos.
+- **Roteiro** (`pnpm dev`, sem mexer no backend):
+  1. Entrar e abrir todas as telas do menu, no PC e no celular; voltar e avançar.
+  2. Abrir cadastro e edição de um cliente, preencher e salvar.
+  3. Rede lenta: o menu continua e o conteúdo mostra o carregamento.
+  4. Sem internet, abrir tela ainda não visitada: mensagem e botão; ir para uma já visitada; voltar a rede e tentar de novo.
+  5. Ícones no menu aberto, recolhido e do celular, nos favoritos e no seletor de empresa.
+  6. Na VM, depois de publicar: aba aberta na versão antiga, clicar em tela ainda não aberta; recarrega uma vez e abre a tela clicada.
 
-### Resumo PO: rodada 1 (27/12/2026): CONCLUÍDA
-- Testada e aprovada pelo usuário em 27/12/2026, no computador e no celular. O envio do certificado falhou por um defeito do backend, que segue na `TASK_BACKEND.md` (T2.1); a comparação com o CNPJ na tela será conferida junto com ele.
+### Resumo PO: rodada 1 (28/12/2026): CONCLUÍDA
+- Testada e aprovada pelo usuário em 28/12/2026, no computador e no celular (itens 1 a 5 do roteiro).
+- **Fica para conferir na VM, a partir da segunda publicação com esta mudança:** a recarga única com a aba aberta na versão antiga (item 6).

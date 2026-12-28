@@ -3,40 +3,43 @@ import { AuthLayout } from "./AuthLayout";
 import { AppLayout } from "./AppLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { RequirePermission } from "./RequirePermission";
-import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { lazyScreen } from "./lazyScreen";
 import { LoginPage } from "@/pages/auth/LoginPage";
-import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
-import { ResetPasswordPage } from "@/pages/auth/ResetPasswordPage";
-import { ChangePasswordPage } from "@/pages/auth/ChangePasswordPage";
-import { CrmDashboardPage } from "@/pages/dashboard/CrmDashboardPage";
-import { CustomersListPage } from "@/pages/customers/CustomersListPage";
-import { CreateCustomerPage } from "@/pages/customers/CreateCustomerPage";
-import { EditCustomerPage } from "@/pages/customers/EditCustomerPage";
-import { SuppliersListPage } from "@/pages/suppliers/SuppliersListPage";
-import { CreateSupplierPage } from "@/pages/suppliers/CreateSupplierPage";
-import { EditSupplierPage } from "@/pages/suppliers/EditSupplierPage";
-import { UsersListPage } from "@/pages/users/UsersListPage";
-import { CreateUserPage } from "@/pages/users/CreateUserPage";
-import { EditUserPage } from "@/pages/users/EditUserPage";
-import { IntegrationsPage } from "@/pages/settings/IntegrationsPage";
-import { SystemEmailPage } from "@/pages/settings/email/SystemEmailPage";
-import { AuditLogsPage } from "@/pages/settings/audit/AuditLogsPage";
-import { RolesAndPermissionsPage } from "@/pages/settings/RolesAndPermissionsPage";
-import { CreateRolePage } from "@/pages/settings/roles/CreateRolePage";
-import { EditRolePage } from "@/pages/settings/roles/EditRolePage";
-import { CreatePermissionPage } from "@/pages/settings/permissions/CreatePermissionPage";
-import { EditPermissionPage } from "@/pages/settings/permissions/EditPermissionPage";
-import { CompaniesListPage } from "@/pages/settings/companies/CompaniesListPage";
-import { CreateCompanyPage } from "@/pages/settings/companies/CreateCompanyPage";
-import { EditCompanyPage } from "@/pages/settings/companies/EditCompanyPage";
+
+// Só o login entra no pacote inicial; as demais telas baixam quando a rota abre.
+const placeholderPage = lazyScreen(() => import("@/pages/PlaceholderPage"), "PlaceholderPage");
+const forgotPasswordPage = lazyScreen(() => import("@/pages/auth/ForgotPasswordPage"), "ForgotPasswordPage");
+const resetPasswordPage = lazyScreen(() => import("@/pages/auth/ResetPasswordPage"), "ResetPasswordPage");
+const changePasswordPage = lazyScreen(() => import("@/pages/auth/ChangePasswordPage"), "ChangePasswordPage");
+const crmDashboardPage = lazyScreen(() => import("@/pages/dashboard/CrmDashboardPage"), "CrmDashboardPage");
+const customersListPage = lazyScreen(() => import("@/pages/customers/CustomersListPage"), "CustomersListPage");
+const createCustomerPage = lazyScreen(() => import("@/pages/customers/CreateCustomerPage"), "CreateCustomerPage");
+const editCustomerPage = lazyScreen(() => import("@/pages/customers/EditCustomerPage"), "EditCustomerPage");
+const suppliersListPage = lazyScreen(() => import("@/pages/suppliers/SuppliersListPage"), "SuppliersListPage");
+const createSupplierPage = lazyScreen(() => import("@/pages/suppliers/CreateSupplierPage"), "CreateSupplierPage");
+const editSupplierPage = lazyScreen(() => import("@/pages/suppliers/EditSupplierPage"), "EditSupplierPage");
+const usersListPage = lazyScreen(() => import("@/pages/users/UsersListPage"), "UsersListPage");
+const createUserPage = lazyScreen(() => import("@/pages/users/CreateUserPage"), "CreateUserPage");
+const editUserPage = lazyScreen(() => import("@/pages/users/EditUserPage"), "EditUserPage");
+const integrationsPage = lazyScreen(() => import("@/pages/settings/IntegrationsPage"), "IntegrationsPage");
+const systemEmailPage = lazyScreen(() => import("@/pages/settings/email/SystemEmailPage"), "SystemEmailPage");
+const auditLogsPage = lazyScreen(() => import("@/pages/settings/audit/AuditLogsPage"), "AuditLogsPage");
+const rolesAndPermissionsPage = lazyScreen(() => import("@/pages/settings/RolesAndPermissionsPage"), "RolesAndPermissionsPage");
+const createRolePage = lazyScreen(() => import("@/pages/settings/roles/CreateRolePage"), "CreateRolePage");
+const editRolePage = lazyScreen(() => import("@/pages/settings/roles/EditRolePage"), "EditRolePage");
+const createPermissionPage = lazyScreen(() => import("@/pages/settings/permissions/CreatePermissionPage"), "CreatePermissionPage");
+const editPermissionPage = lazyScreen(() => import("@/pages/settings/permissions/EditPermissionPage"), "EditPermissionPage");
+const companiesListPage = lazyScreen(() => import("@/pages/settings/companies/CompaniesListPage"), "CompaniesListPage");
+const createCompanyPage = lazyScreen(() => import("@/pages/settings/companies/CreateCompanyPage"), "CreateCompanyPage");
+const editCompanyPage = lazyScreen(() => import("@/pages/settings/companies/EditCompanyPage"), "EditCompanyPage");
 
 export const router = createBrowserRouter([
   {
     element: <AuthLayout />,
     children: [
       { path: "/login", element: <LoginPage /> },
-      { path: "/forgot-password", element: <ForgotPasswordPage /> },
-      { path: "/reset-password", element: <ResetPasswordPage /> },
+      { path: "/forgot-password", element: forgotPasswordPage },
+      { path: "/reset-password", element: resetPasswordPage },
     ],
   },
   {
@@ -45,28 +48,28 @@ export const router = createBrowserRouter([
       {
         // Troca de senha obrigatória: o ProtectedRoute leva para cá quem tem must_change_password.
         element: <AuthLayout />,
-        children: [{ path: "/change-password", element: <ChangePasswordPage /> }],
+        children: [{ path: "/change-password", element: changePasswordPage }],
       },
       {
         element: <AppLayout />,
         children: [
           { index: true, element: <Navigate to="/dashboard" replace /> },
-          { path: "dashboard", element: <CrmDashboardPage /> },
+          { path: "dashboard", element: crmDashboardPage },
           {
             // Precisa bater com o href real semeado em menu_items (os dois itens "Clientes" -> /customers).
             path: "customers",
             children: [
               {
                 element: <RequirePermission permission="customers.view" />,
-                children: [{ index: true, element: <CustomersListPage /> }],
+                children: [{ index: true, element: customersListPage }],
               },
               {
                 element: <RequirePermission permission="customers.create" />,
-                children: [{ path: "create", element: <CreateCustomerPage /> }],
+                children: [{ path: "create", element: createCustomerPage }],
               },
               {
                 element: <RequirePermission permission="customers.edit" />,
-                children: [{ path: ":id/edit", element: <EditCustomerPage /> }],
+                children: [{ path: ":id/edit", element: editCustomerPage }],
               },
             ],
           },
@@ -76,15 +79,15 @@ export const router = createBrowserRouter([
             children: [
               {
                 element: <RequirePermission permission="suppliers.view" />,
-                children: [{ index: true, element: <SuppliersListPage /> }],
+                children: [{ index: true, element: suppliersListPage }],
               },
               {
                 element: <RequirePermission permission="suppliers.create" />,
-                children: [{ path: "create", element: <CreateSupplierPage /> }],
+                children: [{ path: "create", element: createSupplierPage }],
               },
               {
                 element: <RequirePermission permission="suppliers.edit" />,
-                children: [{ path: ":id/edit", element: <EditSupplierPage /> }],
+                children: [{ path: ":id/edit", element: editSupplierPage }],
               },
             ],
           },
@@ -94,15 +97,15 @@ export const router = createBrowserRouter([
             children: [
               {
                 element: <RequirePermission permission="companies.view" />,
-                children: [{ index: true, element: <CompaniesListPage /> }],
+                children: [{ index: true, element: companiesListPage }],
               },
               {
                 element: <RequirePermission permission="companies.create" />,
-                children: [{ path: "create", element: <CreateCompanyPage /> }],
+                children: [{ path: "create", element: createCompanyPage }],
               },
               {
                 element: <RequirePermission permission="companies.edit" />,
-                children: [{ path: ":id/edit", element: <EditCompanyPage /> }],
+                children: [{ path: ":id/edit", element: editCompanyPage }],
               },
             ],
           },
@@ -112,15 +115,15 @@ export const router = createBrowserRouter([
             children: [
               {
                 element: <RequirePermission permission="users.view" />,
-                children: [{ index: true, element: <UsersListPage /> }],
+                children: [{ index: true, element: usersListPage }],
               },
               {
                 element: <RequirePermission permission="users.create" />,
-                children: [{ path: "create", element: <CreateUserPage /> }],
+                children: [{ path: "create", element: createUserPage }],
               },
               {
                 element: <RequirePermission permission="users.edit" />,
-                children: [{ path: ":id/edit", element: <EditUserPage /> }],
+                children: [{ path: ":id/edit", element: editUserPage }],
               },
             ],
           },
@@ -128,19 +131,19 @@ export const router = createBrowserRouter([
             // Precisa bater com o href real semeado em menu_items ("Integrações" -> /settings/integrations).
             path: "settings/integrations",
             element: <RequirePermission permission="integrations.view" />,
-            children: [{ index: true, element: <IntegrationsPage /> }],
+            children: [{ index: true, element: integrationsPage }],
           },
           {
             // Precisa bater com o href real semeado em menu_items ("E-mail do sistema" -> /settings/email).
             path: "settings/email",
             element: <RequirePermission permission="system_settings.view" />,
-            children: [{ index: true, element: <SystemEmailPage /> }],
+            children: [{ index: true, element: systemEmailPage }],
           },
           {
             // Precisa bater com o href real semeado em menu_items ("Auditoria" -> /settings/audit).
             path: "settings/audit",
             element: <RequirePermission permission="audit.view" />,
-            children: [{ index: true, element: <AuditLogsPage /> }],
+            children: [{ index: true, element: auditLogsPage }],
           },
           {
             // Precisa bater com o href real semeado em menu_items
@@ -151,15 +154,15 @@ export const router = createBrowserRouter([
             children: [
               {
                 element: <RequirePermission permission="roles.view" />,
-                children: [{ index: true, element: <RolesAndPermissionsPage /> }],
+                children: [{ index: true, element: rolesAndPermissionsPage }],
               },
               {
                 element: <RequirePermission permission="roles.create" />,
-                children: [{ path: "create", element: <CreateRolePage /> }],
+                children: [{ path: "create", element: createRolePage }],
               },
               {
                 element: <RequirePermission permission="roles.edit" />,
-                children: [{ path: ":id/edit", element: <EditRolePage /> }],
+                children: [{ path: ":id/edit", element: editRolePage }],
               },
             ],
           },
@@ -168,15 +171,15 @@ export const router = createBrowserRouter([
             children: [
               {
                 element: <RequirePermission permission="permissions.create" />,
-                children: [{ path: "create", element: <CreatePermissionPage /> }],
+                children: [{ path: "create", element: createPermissionPage }],
               },
               {
                 element: <RequirePermission permission="permissions.edit" />,
-                children: [{ path: ":id/edit", element: <EditPermissionPage /> }],
+                children: [{ path: ":id/edit", element: editPermissionPage }],
               },
             ],
           },
-          { path: "*", element: <PlaceholderPage /> },
+          { path: "*", element: placeholderPage },
         ],
       },
     ],
