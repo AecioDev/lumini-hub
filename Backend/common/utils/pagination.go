@@ -7,6 +7,22 @@ import (
 	"gorm.io/gorm"
 )
 
+const (
+	// MaxPageSize é o teto de registros por página em qualquer listagem paginada.
+	MaxPageSize = 100
+	// defaultPageSize é o tamanho usado quando nenhum (ou um não positivo) é pedido.
+	defaultPageSize = 10
+)
+
+// pageSizeWithinLimits ajusta o tamanho de página pedido: não positivo vira o padrão e acima
+// do teto vira o teto, sem erro.
+func pageSizeWithinLimits(limit int) int {
+	if limit <= 0 {
+		return defaultPageSize
+	}
+	return min(limit, MaxPageSize)
+}
+
 // Pagination representa os parâmetros de paginação
 type Pagination struct {
 	Page       int    `json:"page"`
@@ -21,7 +37,7 @@ type Pagination struct {
 func GetPaginationParams(c *gin.Context) Pagination {
 	// Valores padrão
 	page := 1
-	limit := 10
+	limit := defaultPageSize
 	sort := "created_at"
 	order := "desc"
 
@@ -52,7 +68,7 @@ func GetPaginationParams(c *gin.Context) Pagination {
 
 	return Pagination{
 		Page:  page,
-		Limit: limit,
+		Limit: pageSizeWithinLimits(limit),
 		Sort:  sort,
 		Order: order,
 	}
@@ -60,8 +76,11 @@ func GetPaginationParams(c *gin.Context) Pagination {
 
 // Paginate aplica a paginação a uma consulta GORM. A ordenação passa por safeOrderBy: só colunas
 // reais do modelo, nunca texto da requisição direto no SQL (e pagination.Sort/Order são
-// corrigidos para o que foi de fato usado).
+// corrigidos para o que foi de fato usado). O tamanho da página também é ajustado aqui
+// (pageSizeWithinLimits), o que vale para quem montou a Pagination à mão.
 func Paginate(value interface{}, pagination *Pagination, db *gorm.DB) (*gorm.DB, error) {
+	pagination.Limit = pageSizeWithinLimits(pagination.Limit)
+
 	var totalRows int64
 	db.Model(value).Count(&totalRows)
 
@@ -88,12 +107,12 @@ func Paginate(value interface{}, pagination *Pagination, db *gorm.DB) (*gorm.DB,
 // order_by_column, is_asc). Sem página vira 1, sem tamanho 10 e sem coluna `defaultSort` em ordem
 // decrescente; a coluna enviada só é aceita por Paginate se for uma coluna real do modelo.
 func PaginationFromFilter(pageNo, pageSize *int, orderByColumn string, isAsc *bool, defaultSort string) Pagination {
-	pagination := Pagination{Page: 1, Limit: 10, Sort: defaultSort, Order: "desc"}
+	pagination := Pagination{Page: 1, Limit: defaultPageSize, Sort: defaultSort, Order: "desc"}
 	if pageNo != nil && *pageNo > 0 {
 		pagination.Page = *pageNo
 	}
-	if pageSize != nil && *pageSize > 0 {
-		pagination.Limit = *pageSize
+	if pageSize != nil {
+		pagination.Limit = pageSizeWithinLimits(*pageSize)
 	}
 	if orderByColumn != "" {
 		pagination.Sort = orderByColumn

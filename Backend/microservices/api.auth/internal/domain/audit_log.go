@@ -18,7 +18,7 @@ type AuditLogFilterRequest struct {
 	DateTo     *time.Time `json:"date_to"`
 
 	PageNo        *int   `json:"page_no"`
-	PageSize      *int   `json:"page_size" binding:"omitempty,max=100"`
+	PageSize      *int   `json:"page_size"`
 	OrderByColumn string `json:"order_by_column" binding:"omitempty,max=50"`
 	IsAsc         *bool  `json:"is_asc"`
 }

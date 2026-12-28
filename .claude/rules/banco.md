@@ -15,6 +15,10 @@ paths:
 
 # Banco, migrações, seed, testes e parâmetros
 
+### Conexões com o banco (CFG-076)
+
+O `database.InitDB` limita o pool **de cada serviço**: `DB_MAX_OPEN_CONNS` (20), `DB_MAX_IDLE_CONNS` (5), `DB_CONN_MAX_LIFETIME_MIN` (30) e `DB_CONN_MAX_IDLE_MIN` (5). Todos inteiros maiores que zero, e o de paradas não pode passar do de abertas (senão o `config.Load()` falha). Com o pool cheio, o pedido espera: **dentro de `uow.Execute`/`db.Transaction` use só o `uow`/`tx` recebido**, nunca o `s.uow`, o `s.db` ou outro repositório de fora, que pediria uma segunda conexão e pode travar o serviço.
+
 ### Schema do banco, seed e testes (desde 2026-10-01)
 
 Um Postgres novo e vazio sobe sozinho: os serviços criam as suas tabelas e o `api.auth` semeia os dados base. Planejado em `Documentos/Planejamento/Modulo_0_Configuracao/plano_schema_seed.md` (EPIC CFG-9).

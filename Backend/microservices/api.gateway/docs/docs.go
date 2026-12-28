@@ -4441,8 +4441,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "page_size": {
-                    "type": "integer",
-                    "maximum": 100
+                    "type": "integer"
                 },
                 "search": {
                     "type": "string",
@@ -5302,8 +5301,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "page_size": {
-                    "type": "integer",
-                    "maximum": 100
+                    "type": "integer"
                 },
                 "role_id": {
                     "type": "integer"

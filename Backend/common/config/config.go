@@ -47,6 +47,11 @@ type DatabaseConfig struct {
 	// Ligado por padrão pra um banco vazio subir sozinho; em produção com dados
 	// reais o operador desliga explicitamente (DB_AUTO_MIGRATE=false).
 	AutoMigrate bool
+	// Limites do pool de conexões, por serviço (ver database.InitDB).
+	MaxOpenConns    int           // DB_MAX_OPEN_CONNS
+	MaxIdleConns    int           // DB_MAX_IDLE_CONNS
+	ConnMaxLifetime time.Duration // DB_CONN_MAX_LIFETIME_MIN
+	ConnMaxIdleTime time.Duration // DB_CONN_MAX_IDLE_MIN
 }
 
 // JWTConfig armazena configurações do JWT
@@ -120,6 +125,31 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	maxOpenConns, err := getEnvPositiveInt("DB_MAX_OPEN_CONNS", 20)
+	if err != nil {
+		return nil, err
+	}
+	maxIdleConns, err := getEnvPositiveInt("DB_MAX_IDLE_CONNS", 5)
+	if err != nil {
+		return nil, err
+	}
+	if maxIdleConns > maxOpenConns {
+		origin := ""
+		if strings.TrimSpace(os.Getenv("DB_MAX_IDLE_CONNS")) == "" {
+			origin = ", o padrão, pois a variável não foi definida"
+		}
+		return nil, fmt.Errorf("DB_MAX_IDLE_CONNS (%d%s) não pode ser maior que DB_MAX_OPEN_CONNS (%d): defina DB_MAX_IDLE_CONNS com um valor até %d",
+			maxIdleConns, origin, maxOpenConns, maxOpenConns)
+	}
+	connMaxLifetime, err := getEnvPositiveInt("DB_CONN_MAX_LIFETIME_MIN", 30)
+	if err != nil {
+		return nil, err
+	}
+	connMaxIdleTime, err := getEnvPositiveInt("DB_CONN_MAX_IDLE_MIN", 5)
+	if err != nil {
+		return nil, err
+	}
+
 	// Configurações do JWT
 	jwtSecret := getEnv("JWT_SECRET", "your-secret-key")
 	jwtAccessExp, _ := strconv.Atoi(getEnv("JWT_ACCESS_EXP", "15"))      // 15 minutos
@@ -155,6 +185,11 @@ func Load() (*Config, error) {
 			SSLMode:      dbSSLMode,
 			DatabaseLink: dbLink,
 			AutoMigrate:  dbAutoMigrate,
+
+			MaxOpenConns:    maxOpenConns,
+			MaxIdleConns:    maxIdleConns,
+			ConnMaxLifetime: time.Duration(connMaxLifetime) * time.Minute,
+			ConnMaxIdleTime: time.Duration(connMaxIdleTime) * time.Minute,
 		},
 		JWT: JWTConfig{
 			Secret:          jwtSecret,
@@ -210,6 +245,21 @@ func getEnvBool(key string, defaultValue bool) (bool, error) {
 	parsed, err := strconv.ParseBool(strings.TrimSpace(value))
 	if err != nil {
 		return false, fmt.Errorf("%s inválido (%q): use true ou false", key, value)
+	}
+	return parsed, nil
+}
+
+// getEnvPositiveInt lê um inteiro maior que zero. Ausente ou em branco vale o padrão; qualquer
+// outra coisa é erro, como em getEnvBool. Zero não passa porque, para o database/sql, significa
+// "sem limite".
+func getEnvPositiveInt(key string, defaultValue int) (int, error) {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return defaultValue, nil
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		return 0, fmt.Errorf("%s inválido (%q): use um número inteiro maior que zero", key, value)
 	}
 	return parsed, nil
 }

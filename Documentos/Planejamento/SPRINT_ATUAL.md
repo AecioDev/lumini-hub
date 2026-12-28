@@ -10,11 +10,11 @@
 
 | ID | Item | Deploy | Backend | Frontend | Teste do usuário |
 |---|---|---|---|---|---|
-| CFG-071 | Backup diário criptografado, com restauração testada | Aprovado na rodada 1 | Não tem | Não tem | Em teste na VM: cópia e restauração aprovadas em 28/12/2026; faltam a cópia das 3h e o aviso de falha |
+| CFG-071 | Backup diário criptografado, com restauração testada | Aprovado na rodada 2 | Não tem | Não tem | Em teste na VM: cópia e restauração aprovadas em 28/12/2026; aviso de falha também. Falta conferir a cópia automática das 3h, em 29/12/2026. Tarefa no commit `2caf8d6` |
 | CFG-043 | HTTPS na VM de teste. O domínio próprio depende dos sócios | A fazer | Não tem | Não tem | Pendente |
 | CFG-072 | Registro de login, falha de login e saída na Auditoria | Não tem | A fazer | A fazer | Pendente |
-| CFG-073 | Teto de 100 registros por página | Não tem | A fazer | Não tem | Pendente |
-| CFG-076 | Limite de conexões com o banco | Não tem | A fazer | Não tem | Pendente |
+| CFG-073 | Teto de 100 registros por página | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
+| CFG-076 | Limite de conexões com o banco | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
 | CFG-077 | Tempo limite das chamadas e do envio de e-mail | Não tem | A fazer | A fazer | Pendente |
 | CFG-074 | Carregar cada tela só quando aberta | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular. A recarga após publicar será conferida na VM |
 | CFG-078 | Ícones do menu dentro do sistema | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular |

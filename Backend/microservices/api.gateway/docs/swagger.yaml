@@ -594,7 +594,6 @@ definitions:
       page_no:
         type: integer
       page_size:
-        maximum: 100
         type: integer
       search:
         maxLength: 100
@@ -1223,7 +1222,6 @@ definitions:
       page_no:
         type: integer
       page_size:
-        maximum: 100
         type: integer
       role_id:
         type: integer

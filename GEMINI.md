@@ -55,7 +55,7 @@ Serviços compartilham o mesmo Postgres físico por enquanto, mas **nunca fazem 
    - Em qualquer status, texto de erro de banco (`SQLSTATE`, falha de conexão) é trocado por `"Não foi possível concluir a operação."` e o original vai só ao log. Valide tamanho, duplicidade e formato **antes** do banco.
    - Em validação, passe o **próprio `err`** (não `err.Error()`) para `utils.ValidationErrorResponse(c, "Dados inválidos", err)`.
 2. **Repository & Unit of Work:** repositories estendem `commonrepo.Repository[T]` (sobrescrever `FindByID` para `Preload`). Services **nunca** tocam em repository ou `*gorm.DB` diretamente para escrita: toda escrita passa por `s.uow.Execute(func(uow repository.UnitOfWork) error { ... })`. Exceção pontual de leitura só com comentário justificando (ex.: `CompanyService.GetCompanies`).
-3. **Buscas (`POST .../filter`):** consultas complexas ou paginadas são `POST` terminando em `/filter` (DTO com `page_no`, `page_size`, `order_by_column`, `is_asc`) e passam por `utils.Paginate`.
+3. **Buscas (`POST .../filter`):** consultas complexas ou paginadas são `POST` terminando em `/filter` (DTO com `page_no`, `page_size`, `order_by_column`, `is_asc`) e passam por `utils.Paginate` (página de no máximo 100, `utils.MaxPageSize`; zero ou negativo vira 10).
 4. **Defesa contra SQL Injection:** todo valor vai como parâmetro (`?`). Nunca concatene ou use `fmt.Sprintf` com dado do usuário em `Where`/`Raw`/`Exec`/`Order`/`Joins`. Ordenação passa **somente** por `utils.Paginate` (aceita apenas colunas reais não marcadas com `json:"-"`, cai em `id desc` caso contrário).
 5. **Tamanho dos campos:** todo campo de texto `gorm:"size:N"` exige `max=N` no `binding` (criar/editar) e mesmo `max` no schema Zod. Inclua toda entidade nova no `request_size_test.go` do serviço (`testutil.AssertRequestMaxMatchesColumnSize`). Senhas sempre têm `max=72` (limite bcrypt).
 6. **CORS e rotas:** CORS **somente** em `api.gateway/main.go`. Prefixo de rota novo precisa ser registrado no microsserviço **e** no `router.NoRoute` do gateway (sem colidir com `/swagger/*any`).
@@ -73,6 +73,7 @@ Serviços compartilham o mesmo Postgres físico por enquanto, mas **nunca fazem 
 
 ## Banco, seed, migrações e testes
 
+- **Conexões (por serviço, em `database.InitDB`):** `DB_MAX_OPEN_CONNS` (20), `DB_MAX_IDLE_CONNS` (5), `DB_CONN_MAX_LIFETIME_MIN` (30), `DB_CONN_MAX_IDLE_MIN` (5); inteiros > 0, paradas ≤ abertas. Dentro de `uow.Execute`/`db.Transaction` use só o `uow`/`tx` recebido: pedir outra conexão ali pode travar o serviço.
 - **`DB_AUTO_MIGRATE`** (`common/config`, padrão `true`; valor inválido falha no `Load()`):
   - `true`: cada serviço roda `AutoMigrate` das próprias tabelas; `api.auth` executa `AutoMigrate` → `seed.SyncCatalog` → `seed.BootstrapAdmin` → `seeder.SeedMenuItems` → migrações SQL → `dbversion.Record`.
   - `false`: nenhum serviço migra/semeia; todos chamam `dbversion.Check` e **recusam subir** se o banco estiver atrás de `dbversion.Required` ou houver migração SQL pendente.
