@@ -11,4 +11,4 @@ paths:
 
 Rotas (`/api/notifications`, só com sessão, sem permissão; o destinatário vem sempre da sessão, nunca do pedido): `GET ?page&limit` (mais nova primeiro, teto de 100), `GET /unread-count`, `PUT /:id/read` (de outro usuário ou inexistente: 404) e `PUT /read-all`. Ficam fora da auditoria.
 
-Primeiro uso: e-mail de `POST /users` ou `POST /users/:id/invite` que falha gera um aviso `user_email_failed` para quem fez o pedido.
+Primeiro uso: e-mail de `POST /users` ou `POST /users/:id/invite` que falha no envio em segundo plano (ou o link que não pôde ser gerado) gera um aviso `user_email_failed` para quem fez o pedido; e-mail enviado não gera nada.

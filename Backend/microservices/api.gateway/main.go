@@ -14,6 +14,7 @@ import (
 
 	_ "lumini-hub/api.gateway/docs"
 	"lumini-hub/common/config"
+	"lumini-hub/common/httpdeadline"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -89,6 +90,11 @@ func main() {
 	// Middleware de proxy usando NoRoute para tratar todas as requisições não mapeadas pelo roteador local
 	router.NoRoute(func(c *gin.Context) {
 		path := c.Request.URL.Path
+
+		// Os e-mails de teste esperam o envio: prazo de resposta próprio
+		if httpdeadline.IsMailTest(c.Request.Method, path) {
+			httpdeadline.Extend(c.Writer, httpdeadline.MailGateway, cfg.Server.WriteTimeout)
+		}
 
 		// Roteamento baseado em prefixo
 		if strings.HasPrefix(path, "/api/auth") ||

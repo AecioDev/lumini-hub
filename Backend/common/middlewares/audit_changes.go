@@ -41,6 +41,9 @@ type bodyCapture struct {
 	buf bytes.Buffer
 }
 
+// Unwrap deixa o http.ResponseController chegar à conexão (prazo por rota, ver common/httpdeadline).
+func (w *bodyCapture) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func (w *bodyCapture) Write(b []byte) (int, error) {
 	if w.buf.Len()+len(b) <= auditMaxBody {
 		w.buf.Write(b)

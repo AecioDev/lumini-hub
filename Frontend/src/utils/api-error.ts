@@ -11,9 +11,9 @@ interface ApiErrorBody {
 // que já vêm com um texto acionável (ex.: "não é possível excluir uma
 // permissão que está sendo usada em um papel"), em vez de sempre mostrar um
 // texto genérico.
-// Com o sistema fora do ar, a mensagem é a de indisponível, no lugar do texto da tela.
+// Com demora ou o sistema fora do ar, a mensagem é a do caso, no lugar do texto da tela.
 export function getApiErrorMessage(error: unknown, fallback: string): string {
-  return messageFromApi(error) ?? (isUnavailableError(error) ? UNAVAILABLE_MESSAGE : fallback);
+  return messageFromApi(error) ?? messageFromFailure(error) ?? fallback;
 }
 
 function messageFromApi(error: unknown): string | undefined {
@@ -23,6 +23,26 @@ function messageFromApi(error: unknown): string | undefined {
 }
 
 const UNAVAILABLE_MESSAGE = "Sistema indisponível no momento. Tente novamente em alguns minutos.";
+const SLOW_READ_MESSAGE = "O sistema demorou para responder. Tente novamente.";
+const SLOW_WRITE_MESSAGE =
+  "O sistema demorou para responder. A ação pode ter sido concluída: confira antes de repetir.";
+
+// O servidor corta a gravação em 10 s: falha sem resposta a partir daqui é tratada como demora.
+const SLOW_WRITE_AFTER_MS = 8_000;
+
+// Consulta: GET e os POST que não gravam dado do usuário (/filter, entrada e renovação da sessão).
+function isReadRequest(method?: string, url = ""): boolean {
+  if (method?.toLowerCase() === "get") return true;
+  return url.endsWith("/filter") || url.endsWith("/auth/login") || url.endsWith("/auth/refresh-token");
+}
+
+function messageFromFailure(error: unknown): string | undefined {
+  if (!isAxiosError(error) || !isUnavailableError(error)) return undefined;
+  const isRead = isReadRequest(error.config?.method, error.config?.url);
+  if (error.code === "ETIMEDOUT") return isRead ? SLOW_READ_MESSAGE : SLOW_WRITE_MESSAGE;
+  const isSlowWrite = !isRead && (error.config?.elapsedMs ?? 0) >= SLOW_WRITE_AFTER_MS;
+  return isSlowWrite ? SLOW_WRITE_MESSAGE : UNAVAILABLE_MESSAGE;
+}
 
 // Sistema fora do ar: requisição sem resposta (serviços parados, rede fora, tempo esgotado) ou 502, 503 e
 // 504 sem mensagem da API. O gateway devolve 502 vazio quando o serviço de trás está parado; com mensagem,

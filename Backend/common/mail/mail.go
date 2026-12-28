@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net"
 	"net/mail"
@@ -61,11 +62,36 @@ type SMTPSender struct {
 	Timeout time.Duration
 }
 
-// NewSMTPSender cria o Sender padrão, com 20 segundos de limite para conectar e enviar.
+// NewSMTPSender cria o Sender padrão, com 20 segundos de limite para o envio inteiro, da conexão ao fim.
 func NewSMTPSender() *SMTPSender { return &SMTPSender{Timeout: 20 * time.Second} }
 
-// Send entrega a mensagem. Os erros de rede/protocolo voltam como estão: o chamador decide o que mostrar.
-func (s *SMTPSender) Send(cfg ServerConfig, msg Message) error {
+// NetworkError é a falha de rede com o servidor SMTP. Error() é o texto para o usuário, só com o endereço
+// configurado; Cause é o detalhe técnico (IP resolvido, porta local), que só pode ir para o log.
+type NetworkError struct {
+	Reason string
+	Cause  error
+}
+
+func (e *NetworkError) Error() string { return e.Reason }
+func (e *NetworkError) Unwrap() error { return e.Cause }
+
+// networkError troca um erro de rede por NetworkError. O resto (respostas do servidor, TLS) volta como está.
+func networkError(err error, addr string, connected bool) error {
+	var netErr net.Error
+	isNet := errors.As(err, &netErr)
+	switch {
+	case isNet && netErr.Timeout():
+		return &NetworkError{Reason: fmt.Sprintf("o servidor de e-mail %s não respondeu a tempo", addr), Cause: err}
+	case !isNet && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF):
+		return err
+	case connected:
+		return &NetworkError{Reason: fmt.Sprintf("a conexão com o servidor de e-mail %s foi interrompida", addr), Cause: err}
+	}
+	return &NetworkError{Reason: fmt.Sprintf("não foi possível conectar ao servidor de e-mail %s", addr), Cause: err}
+}
+
+// Send entrega a mensagem. Falha de rede volta como NetworkError; os demais erros voltam como estão.
+func (s *SMTPSender) Send(cfg ServerConfig, msg Message) (err error) {
 	body, from, to, err := buildMessage(cfg, msg)
 	if err != nil {
 		return err
@@ -77,7 +103,15 @@ func (s *SMTPSender) Send(cfg ServerConfig, msg Message) error {
 	}
 	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	tlsConfig := &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12}
-	dialer := &net.Dialer{Timeout: timeout}
+	// Um prazo só para tudo: o que a conexão gastar sai do tempo do envio.
+	deadline := time.Now().Add(timeout)
+	dialer := &net.Dialer{Deadline: deadline}
+	connected := false
+	defer func() {
+		if err != nil {
+			err = networkError(err, addr, connected)
+		}
+	}()
 
 	var conn net.Conn
 	if cfg.Security == SecuritySSL {
@@ -89,7 +123,8 @@ func (s *SMTPSender) Send(cfg ServerConfig, msg Message) error {
 		return fmt.Errorf("não foi possível conectar a %s: %w", addr, err)
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(timeout))
+	connected = true
+	_ = conn.SetDeadline(deadline)
 
 	client, err := smtp.NewClient(conn, cfg.Host)
 	if err != nil {
@@ -131,7 +166,9 @@ func (s *SMTPSender) Send(cfg ServerConfig, msg Message) error {
 	if err := w.Close(); err != nil {
 		return err
 	}
-	return client.Quit()
+	// O servidor já aceitou a mensagem: falha na despedida não é falha do envio (senão sairia um aviso falso).
+	_ = client.Quit()
+	return nil
 }
 
 // plainAuth é o AUTH PLAIN sem a trava do net/smtp.PlainAuth (que recusa conexão sem TLS): aqui a

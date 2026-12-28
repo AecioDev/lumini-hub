@@ -43,8 +43,18 @@ type conviteFalso struct {
 	mailErr, err error
 }
 
-func (c conviteFalso) IssueInvite(domain.User, string) (error, error) { return c.mailErr, c.err }
-func (c conviteFalso) SendWelcome(domain.User, string, bool) error    { return c.mailErr }
+func (c conviteFalso) IssueInvite(_ domain.User, _ string, onFailure func(error)) error {
+	if c.err == nil && c.mailErr != nil {
+		onFailure(c.mailErr)
+	}
+	return c.err
+}
+
+func (c conviteFalso) SendWelcome(_ domain.User, _ string, _ bool, onFailure func(error)) {
+	if c.mailErr != nil {
+		onFailure(c.mailErr)
+	}
+}
 
 func TestNotify_CortaOsTextosERecusaNivelELinkInvalidos(t *testing.T) {
 	repo := &repoDeNotificacaoFalso{}
@@ -114,11 +124,8 @@ func TestReenvio_AvisaSoQuemPediuQuandoOEmailFalha(t *testing.T) {
 		svc := NewUserService(repoDeUsuarioFalso{user: user}, roleSemDevelop{}, nil, tc.mailer, NewNotificationService(repo))
 		err := svc.ResendInvite(5, "ADMIN", "admin", 42)
 
-		esperado := tc.mailer.mailErr
-		if tc.mailer.err != nil {
-			esperado = tc.mailer.err
-		}
-		if !errors.Is(err, esperado) {
+		// A falha do envio não volta na resposta (é em segundo plano); só a de gerar o link.
+		if !errors.Is(err, tc.mailer.err) {
 			t.Errorf("%s: a resposta não muda por causa do aviso: %v", tc.nome, err)
 		}
 		if len(repo.criadas) != tc.avisos {
@@ -194,7 +201,7 @@ func TestCadastro_NotificacaoComFalhaNaoImpedeOUsuario(t *testing.T) {
 	req := pedidoDeUsuario(role)
 	req.SendInvite = true
 	created, err := svc.CreateUser(req, "ADMIN", "admin", solicitante)
-	if err != nil || created.EmailError == "" {
+	if err != nil || created.ID == 0 {
 		t.Fatalf("o cadastro não depende do aviso: %+v %v", created, err)
 	}
 }

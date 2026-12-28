@@ -60,7 +60,7 @@ export const companyFiscalConfigService = {
     const { data } = await api.post<ApiResponse<ApiCompanyFiscalConfigDetail>>(
       `/company-fiscal-configs/${id}/certificate`,
       formData,
-      { headers: { "Content-Type": "multipart/form-data" } }
+      { headers: { "Content-Type": "multipart/form-data" }, timeout: 120_000 }
     );
     return data.data!;
   },

@@ -3211,7 +3211,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Cadastra um usuário com perfil (Role) associado",
+                "description": "Cadastra um usuário com perfil (Role) associado. Responde sem esperar o e-mail ao novo usuário: se ele falhar, quem cadastrou recebe uma notificação",
                 "consumes": [
                     "application/json"
                 ],
@@ -3245,7 +3245,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/domain.ApiUserDetail"
+                                            "$ref": "#/definitions/lumini-hub_api_auth_internal_domain.ApiUser"
                                         }
                                     }
                                 }
@@ -3549,7 +3549,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Gera um novo link de convite (o anterior deixa de valer) e reenvia o e-mail para o usuário que ainda não entrou no sistema",
+                "description": "Gera um novo link de convite (o anterior deixa de valer) e reenvia o e-mail, sem esperar o envio, para o usuário que ainda não entrou no sistema. Falha no envio vira notificação para quem pediu",
                 "produces": [
                     "application/json"
                 ],
@@ -3585,8 +3585,8 @@ const docTemplate = `{
                             "$ref": "#/definitions/utils.Response"
                         }
                     },
-                    "502": {
-                        "description": "Bad Gateway",
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/utils.Response"
                         }

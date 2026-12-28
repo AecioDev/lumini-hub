@@ -226,23 +226,19 @@ export function CreateUserForm() {
         // Com convite não há senha digitada; sem convite a troca obrigatória vale só se marcada.
         ...(values.send_invite ? {} : { password, must_change_password: mustChange }),
       });
-      await userService.updatePermissions(created.id, {
-        permission_ids: [...selectedPermissionIds],
-      });
-      // O novo usuário sempre recebe um e-mail: o convite (para criar a senha) ou os dados de acesso.
-      if (created.email_sent) {
-        feedback.success(
-          values.send_invite
-            ? `Usuário criado e convite enviado para ${created.email}.`
-            : `Usuário criado e dados de acesso enviados para ${created.email}.`
-        );
-      } else {
-        // O usuário existe; só o e-mail falhou. "Reenviar convite" (na lista de usuários) manda um link para ele criar a senha.
+      try {
+        await userService.updatePermissions(created.id, {
+          permission_ids: [...selectedPermissionIds],
+        });
+      } catch {
+        // O usuário já existe: segue para a edição em vez de mostrar erro de criação.
         feedback.warning(
-          `Usuário criado, mas o e-mail não foi enviado: ${created.email_error ?? "falha no envio do e-mail"}. Use "Reenviar convite" na lista de usuários.`,
-          "E-mail não enviado"
+          "Usuário cadastrado, mas as permissões escolhidas não foram gravadas. Confira na edição."
         );
+        navigate(`/settings/users/${created.id}/edit`);
+        return;
       }
+      feedback.success("Usuário cadastrado com sucesso.");
       navigate("/settings/users");
     } catch (error) {
       // Erro de um campo (ex.: e-mail já em uso): marca o campo e leva à aba onde ele está.

@@ -3357,7 +3357,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Cadastra um usuário com perfil (Role) associado
+      description: 'Cadastra um usuário com perfil (Role) associado. Responde sem
+        esperar o e-mail ao novo usuário: se ele falhar, quem cadastrou recebe uma
+        notificação'
       parameters:
       - description: Dados do Usuário
         in: body
@@ -3375,7 +3377,7 @@ paths:
             - $ref: '#/definitions/utils.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/domain.ApiUserDetail'
+                  $ref: '#/definitions/lumini-hub_api_auth_internal_domain.ApiUser'
               type: object
         "400":
           description: Bad Request
@@ -3521,7 +3523,8 @@ paths:
   /users/{id}/invite:
     post:
       description: Gera um novo link de convite (o anterior deixa de valer) e reenvia
-        o e-mail para o usuário que ainda não entrou no sistema
+        o e-mail, sem esperar o envio, para o usuário que ainda não entrou no sistema.
+        Falha no envio vira notificação para quem pediu
       parameters:
       - description: ID do Usuário
         in: path
@@ -3543,8 +3546,8 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/utils.Response'
-        "502":
-          description: Bad Gateway
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/utils.Response'
       security:

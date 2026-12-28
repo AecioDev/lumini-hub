@@ -1,8 +1,7 @@
 import { api } from "../common/api";
 import type { ApiResponse } from "@/types/common";
-import type { ApiUserDetail } from "@/types/auth";
+import type { ApiUser, ApiUserDetail } from "@/types/auth";
 import type {
-  ApiUserCreated,
   ApiUserListPaginated,
   CreateUserRequest,
   UpdateUserPermissionsRequest,
@@ -34,8 +33,9 @@ export const userService = {
     return data.data!;
   },
 
-  async create(payload: CreateUserRequest): Promise<ApiUserCreated> {
-    const { data } = await api.post<ApiResponse<ApiUserCreated>>("/users", payload);
+  // O e-mail (convite ou dados de acesso) sai em segundo plano; a falha avisa quem cadastrou pelo sininho.
+  async create(payload: CreateUserRequest): Promise<ApiUser> {
+    const { data } = await api.post<ApiResponse<ApiUser>>("/users", payload);
     return data.data!;
   },
 

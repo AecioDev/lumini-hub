@@ -1,57 +1,78 @@
-# Tarefa de frontend: sininho de notificações
+# Tarefa de frontend: cadastro sem esperar o e-mail e tempo limite das chamadas
 
 - **Sprint:** 2
-- **Situação:** Concluída (rodada 1)
-- **ID:** CFG-087
+- **Situação:** Concluída (rodada 3)
+- **ID:** CFG-077
 - **Escrita em:** 28/12/2026
 - **Área:** `Frontend/`
 - **Depende de:** `TASK_BACKEND.md`, feita ao mesmo tempo. O contrato está na seção "Contrato" de lá: seguir à risca.
 
 ## Objetivo
 
-Fazer funcionar o sininho do cabeçalho (`AppHeader.tsx`), que hoje é só enfeite, com um ponto vermelho sempre aceso.
+A tela informa o cadastro na hora, sem falar de falha de e-mail, e nenhuma chamada fica esperando para sempre.
 
 ## Decisões fechadas
 
-1. **Contador:** número de não lidas sobre o sininho ("99+" acima de 99). Sem não lidas, nenhum ponto.
-2. **Ao clicar:** abre uma lista ligada ao sininho, com cerca de 360 px no computador e a largura da tela, com margem, no celular. Altura limitada, com rolagem interna.
-3. **Cada aviso:** ícone e cor conforme o `level`, título, mensagem completa e tempo ("há 5 minutos", com data e hora ao passar o mouse). Não lida se distingue da lida também sem depender só da cor.
-4. **Clicar no aviso** marca como lido e, se houver `link`, fecha a lista e vai para a tela. Só aceitar `link` que comece com uma única `/`.
-5. **"Marcar todas como lidas"** no topo da lista, visível só quando há não lidas. **"Carregar mais"** no fim, quando houver mais páginas (20 por vez).
-6. Estados de carregando, vazio ("Nenhuma notificação") e erro com "Tentar de novo", dentro da lista. Falha ao buscar o contador é silenciosa.
-7. **Atualização do contador:** ao entrar, ao trocar de tela, ao voltar para a aba e a cada 60 segundos. A consulta periódica para com a aba escondida ou depois de 15 minutos sem mouse, toque ou teclado, e volta na próxima ação: uma tela esquecida aberta não pode manter a sessão viva para sempre.
-8. A lista é buscada de novo a cada abertura.
-9. Sem tela nova, sem item de menu e sem biblioteca nova.
+1. **Cadastro de usuário:** mensagem só de sucesso, "Usuário cadastrado com sucesso.", com ou sem convite. O aviso amarelo de e-mail não enviado sai: a falha chega pelo sininho.
+2. **Permissões:** se o usuário for criado e a gravação das permissões falhar, a tela diz "Usuário cadastrado, mas as permissões escolhidas não foram gravadas. Confira na edição." e abre a edição desse usuário, em vez de mostrar erro de criação.
+3. **Reenviar convite:** "Convite a caminho de fulano@exemplo.com. Se o e-mail não sair, você será avisado no sininho."
+4. **Tempo limite** no `api.ts`: 30 s em geral, 40 s no e-mail de teste e 120 s no envio de arquivos (logo, certificado). As exceções ficam no serviço de cada chamada.
+5. **Mensagem de demora**, quando o limite estoura:
+   - consulta (GET, `/filter`): "O sistema demorou para responder. Tente novamente."
+   - gravação: "O sistema demorou para responder. A ação pode ter sido concluída: confira antes de repetir."
+6. Gravação sem resposta, ou com 502, 503 ou 504 sem mensagem, que falhou **depois de 8 s ou mais** conta como demora de gravação, porque o servidor corta em 10 s. Antes disso, continua "Sistema indisponível no momento...". Mensagem que a API mandou tem prioridade, como hoje.
+7. Tudo no ponto comum (`services/common/api.ts` e o utilitário de erros), sem mudar tela por tela. O que já trata sistema fora do ar no login e na entrada continua igual.
+8. Uma demora ao renovar a sessão não pode jogar a pessoa para o login: isso só acontece quando a API recusa a renovação.
 
 ## Critérios de aceite
 
-1. Decisões 1 a 8 atendidas, nos temas claro e escuro, no computador e no celular.
-2. Uso pelo teclado: abrir, percorrer, acionar e fechar com Esc. O sininho anuncia a quantidade de não lidas (`aria-label`).
-3. Sair e entrar com outro usuário não mostra avisos nem contador do anterior.
-4. Temporizadores e escutas são desligados ao sair.
-5. `pnpm lint` sem erros e sem avisos novos (hoje são 7), e `pnpm build` sem erros.
+1. Decisões 1 a 8 atendidas.
+2. Nenhum uso restante de `email_sent` e `email_error`.
+3. Requisição cancelada pela tela continua sem mostrar mensagem.
+4. `pnpm lint` sem erros e sem avisos novos (hoje são 7), e `pnpm build` sem erros.
 
 ## Divisão dos testes (para não repetir)
 
 - **Executor:** `pnpm build` e `pnpm lint`.
-- **Revisor:** leitura do código contra as decisões e os critérios, sem repetir build e lint.
-- **Usuário:** o roteiro na tela, no computador e no celular.
+- **Revisor ou PO:** leitura do código contra as decisões, sem repetir build e lint.
+- **Usuário:** o roteiro na tela.
 
 ## Andamento
 
 ### Resumo Executor: rodada 1 (28/12/2026)
-- **Feito:** decisões 1 a 9. Sininho em componente próprio, com `key` no usuário; buscas canceladas ao sair; "Carregar mais" sem repetir itens; leitura atualiza na hora e desfaz (com aviso de erro) se falhar. Esc fecha; Tab além do fim da lista fecha e volta ao sininho.
-- **Arquivos alterados:** em `Frontend/src/`: `components/layout/AppHeader.tsx`; novos `components/notifications/NotificationBell.tsx` e `NotificationItem.tsx`, `hooks/useNotifications.ts`, `services/notifications/notification-service.ts`, `types/notification.ts`.
+- **Feito:** decisões 1 a 8. Cadastro só com sucesso (falha nas permissões abre a edição); novo texto do reenvio; limites de 30/40/120 s; mensagens de demora no `api-error.ts`, com o tempo medido por tentativa no `api.ts`; login só quando a renovação volta 401/403; `email_sent`/`email_error` removidos.
+- **Interpretação (conferir):** `/auth/login` e `/auth/refresh-token` contam como consulta, para o login não falar em "ação concluída" e uma demora na renovação (a chamada original não rodou) dizer só "tente novamente".
+- **Arquivos alterados:** em `Frontend/src/`: `services/common/api.ts`, `utils/api-error.ts`, `components/users/forms/CreateUserForm.tsx`, `pages/users/UsersListPage.tsx`, `types/user.ts`, serviços de usuário, empresa (logo, certificado, e-mail) e e-mail do sistema.
 - **Validação:** `pnpm build` sem erros; `pnpm lint` com 0 erros e os 7 avisos antigos.
-- **Não verificado / avisos:** nada foi visto na tela nem contra a API (posição no celular, temas, foco e Esc ficam para o teste). `PROXIMA_VERSAO.md` e `BACKLOG.md` não editados (ficam com o Executor de backend).
+- **Não verificado / avisos:** nada testado na tela. Na abertura do sistema, se `/auth/me` falhar (inclusive por demora), o `AuthContext` ainda leva ao login, como antes (decisão 7). Telas com texto próprio, sem `getApiErrorMessage` (ex.: carregar listas), não mostram a mensagem de demora. Quem cadastra sem `users.edit` cai em "sem acesso" se as permissões falharem. O backend devolve 401 para qualquer erro na renovação, inclusive de banco.
 
 ### Resumo PO: rodada 1 (28/12/2026): APROVADA SEM REVISOR
-- O PO leu o código inteiro contra as decisões e os critérios, sem chamar o Revisor. Sem correções. Conferidos: troca de usuário, temporizadores e escutas desligados ao sair, pausa por inatividade, respostas atrasadas, "Carregar mais" sem repetir, link só interno e nomes da paginação iguais aos do backend.
-- O aviso de erro quando marcar como lida falha foi aceito.
-- Falta ver na tela: posição no celular, temas e teclado. Liberar para teste junto com o backend.
+- O PO leu a mudança inteira contra as decisões, sem chamar o Revisor. Sem correções.
+- **Login e renovação como consulta:** aceito.
+- **Abertura do sistema:** se a sessão não puder ser conferida por demora, continua indo para o login, como hoje. Aceito: a sessão não é apagada, e atualizar a página resolve.
+- Regra do tempo limite em `frontend.md` e `GEMINI.md`: pedida ao Executor de backend, que já edita esses arquivos.
 
 ### Resumo PO: rodada 1 (28/12/2026): LIBERADA PARA TESTE
-- Mesmo roteiro da `TASK_BACKEND.md`, no computador e no celular.
+- Mesmo roteiro da `TASK_BACKEND.md`.
 
-### Resumo PO: rodada 1 (28/12/2026): CONCLUÍDA
-- Roteiro testado e aprovado pelo usuário em 28/12/2026.
+### Correções do teste: rodada 1 (28/12/2026)
+- **T1.1** `UsersListPage.tsx`: trocar "no sininho" na mensagem do reenvio. Esperado: "Convite a caminho de fulano@exemplo.com. Se o e-mail não sair, você será avisado nas Notificações (ícone de sino)."
+- Em apuração pelo PO: com a porta do e-mail do sistema errada, o usuário não recebeu a notificação depois do cadastro.
+
+### Resumo Executor: rodada 2 (28/12/2026)
+- **T1.1:** corrigido; o reenvio agora diz "nas Notificações (ícone de sino)" (`UsersListPage.tsx`).
+- **Validação:** `npx tsc -b` sem erros; `pnpm lint` com 0 erros e os 7 avisos antigos.
+
+### Correções do teste: rodada 2 (28/12/2026)
+- **T2.1** `UsersListPage.tsx`: na mensagem do reenvio, mostrar o ícone do sino (o mesmo do cabeçalho, `BellOutlined`) no lugar das palavras "(ícone de sino)": "Convite a caminho de fulano@exemplo.com. Se o e-mail não sair, você será avisado nas Notificações [ícone]." O ícone fica no tamanho e na cor do texto e é ignorado pelo leitor de tela.
+- **Notificação que não chegou:** provável teste com a empresa usando e-mail próprio, sem falha no envio. O usuário está repetindo o teste.
+
+### Resumo Executor: rodada 3 (28/12/2026)
+- **T2.1:** corrigido; a mensagem do reenvio mostra o `BellOutlined` (oculto do leitor de tela) e o `useFeedback` aceita `ReactNode` no texto.
+- **Validação:** `npx tsc -b` sem erros; `pnpm lint` com 0 erros e os 7 avisos antigos.
+
+### Resumo PO: rodada 3 (28/12/2026): LIBERADA PARA TESTE
+- T1.1 e T2.1 conferidos pelo PO no código. Falta o usuário ver o ícone na mensagem e repetir o teste da notificação com a porta errada no e-mail da empresa.
+
+### Resumo PO: rodada 3 (28/12/2026): CONCLUÍDA
+- Testada e aprovada pelo usuário em 28/12/2026. A notificação que não tinha chegado era do teste: a empresa usava e-mail próprio, sem falha. Com a porta errada nela, o aviso chegou.

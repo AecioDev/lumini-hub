@@ -19,7 +19,8 @@ const emailFailureReasonMax = 250
 
 var (
 	noticeURLPattern   = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
-	noticeTokenPattern = regexp.MustCompile(`[A-Za-z0-9_\-]{32,}`)
+	// O endereço do servidor de e-mail (nome:porta) é casado antes, para um nome longo não passar por token.
+	noticeTokenPattern = regexp.MustCompile(`(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}:\d+|[A-Za-z0-9_\-]{32,}`)
 )
 
 // safeEmailFailureReason deixa o motivo do e-mail pronto para a notificação: sem endereço (o link do convite), sem nada com cara de token e sem a senha provisória. password pode ser vazia.
@@ -28,12 +29,25 @@ func safeEmailFailureReason(reason, password string) string {
 		reason = strings.ReplaceAll(reason, password, "***")
 	}
 	reason = noticeURLPattern.ReplaceAllString(reason, "(endereço omitido)")
-	reason = noticeTokenPattern.ReplaceAllString(reason, "***")
+	reason = noticeTokenPattern.ReplaceAllStringFunc(reason, func(found string) string {
+		if strings.Contains(found, ":") {
+			return found
+		}
+		return "***"
+	})
 	// O motivo vem depois de dois-pontos: "O e-mail do sistema..." entra com minúscula.
 	if strings.HasPrefix(reason, "O ") {
 		reason = "o " + reason[2:]
 	}
 	return strings.TrimRight(cutText(reason, emailFailureReasonMax), ". ")
+}
+
+// emailFailureHandler é o que fazer quando o envio em segundo plano falha: avisar quem pediu. password é a senha
+// provisória (vazia no convite), para ser apagada do motivo.
+func (s *UserService) emailFailureHandler(requesterID uint, user domain.User, password string) func(error) {
+	return func(err error) {
+		s.notifyEmailFailure(requesterID, user, safeEmailFailureReason(err.Error(), password))
+	}
 }
 
 // notifyEmailFailure avisa quem fez o pedido de que o e-mail do usuário cadastrado não saiu. A falha do aviso só

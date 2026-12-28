@@ -5,6 +5,7 @@ import (
 	"lumini-hub/api.core/internal/repository"
 	"lumini-hub/api.core/internal/service"
 	"lumini-hub/common/config"
+	"lumini-hub/common/httpdeadline"
 	"lumini-hub/common/middlewares"
 
 	"github.com/gin-gonic/gin"
@@ -20,6 +21,8 @@ func SetupRoutes(router *gin.RouterGroup, uow repository.UnitOfWork, cfg *config
 	companyHandler := handlers.NewCompanyHandler(uow)
 	companyFiscalConfigHandler := handlers.NewCompanyFiscalConfigHandler(uow, cfg.Security.CertificateEncryptionKey)
 	mailConfigHandler := handlers.NewMailConfigHandler(uow, cfg.Security.CertificateEncryptionKey)
+	// Rotas que esperam o envio de um e-mail têm prazo de resposta próprio.
+	mailDeadline := httpdeadline.Middleware(httpdeadline.MailRoute, cfg.Server.WriteTimeout)
 
 	// Rotas de Clientes (todas protegidas)
 	customers := router.Group("/customers")
@@ -97,7 +100,7 @@ func SetupRoutes(router *gin.RouterGroup, uow repository.UnitOfWork, cfg *config
 	{
 		systemSettings.GET("/email", middlewares.RequirePermission("system_settings.view"), mailConfigHandler.GetSystemEmail)
 		systemSettings.PUT("/email", middlewares.RequirePermission("system_settings.edit"), mailConfigHandler.SaveSystemEmail)
-		systemSettings.POST("/email/test", middlewares.RequirePermission("system_settings.edit"), mailConfigHandler.SendSystemTestEmail)
+		systemSettings.POST("/email/test", middlewares.RequirePermission("system_settings.edit"), mailDeadline, mailConfigHandler.SendSystemTestEmail)
 	}
 
 	// Rotas de E-mail próprio de cada empresa (sem ele, a empresa herda da Matriz e depois do sistema).
@@ -108,12 +111,12 @@ func SetupRoutes(router *gin.RouterGroup, uow repository.UnitOfWork, cfg *config
 		companyEmailConfigs.GET("/by-company/:companyId", middlewares.RequirePermission("companies.email_config.view"), mailConfigHandler.GetCompanyEmail)
 		companyEmailConfigs.PUT("/by-company/:companyId", middlewares.RequirePermission("companies.email_config.edit"), mailConfigHandler.SaveCompanyEmail)
 		companyEmailConfigs.DELETE("/by-company/:companyId", middlewares.RequirePermission("companies.email_config.edit"), mailConfigHandler.DeleteCompanyEmail)
-		companyEmailConfigs.POST("/by-company/:companyId/test", middlewares.RequirePermission("companies.email_config.edit"), mailConfigHandler.SendCompanyTestEmail)
+		companyEmailConfigs.POST("/by-company/:companyId/test", middlewares.RequirePermission("companies.email_config.edit"), mailDeadline, mailConfigHandler.SendCompanyTestEmail)
 	}
 	// Rotas internas (chamadas só por outros microsserviços, com token de serviço). O gateway não repassa
 	// /api/internal: elas não são alcançáveis de fora do servidor.
 	internal := router.Group("/internal")
-	internal.Use(middlewares.ServiceAuthMiddleware(cfg))
+	internal.Use(middlewares.ServiceAuthMiddleware(cfg), mailDeadline)
 	{
 		internal.POST("/mail/password-reset", mailConfigHandler.SendPasswordResetEmail)
 		internal.POST("/mail/user-invite", mailConfigHandler.SendUserInviteEmail)

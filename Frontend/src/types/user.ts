@@ -17,12 +17,6 @@ export interface CreateUserRequest {
   must_change_password?: boolean;
 }
 
-// Resposta do cadastro: o usuário e, quando houve convite, se o e-mail saiu (falha no e-mail não desfaz o cadastro).
-export interface ApiUserCreated extends ApiUser {
-  email_sent: boolean;
-  email_error?: string;
-}
-
 export interface UpdateUserRequest {
   name?: string;
   email?: string;

@@ -31,7 +31,9 @@ export const companyEmailConfigService = {
   async sendTest(companyId: number, to: string): Promise<ApiTestEmailResult> {
     const { data } = await api.post<ApiResponse<ApiTestEmailResult>>(
       `/company-email-configs/by-company/${companyId}/test`,
-      { to }
+      { to },
+      // O servidor espera o envio por até 25 s.
+      { timeout: 40_000 }
     );
     return data.data!;
   },

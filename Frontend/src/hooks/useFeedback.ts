@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { App as AntdApp } from "antd";
 import { STATUS_COLORS } from "@/theme/antd-theme";
 
@@ -29,14 +29,14 @@ export function useFeedback() {
   const { notification } = AntdApp.useApp();
 
   return useMemo(() => {
-    const show = (type: FeedbackType, message: string, description: string) =>
+    const show = (type: FeedbackType, message: string, description: ReactNode) =>
       notification[type]({ message, description, style: feedbackStyle(type) });
     return {
-      success: (description: string, message = "Sucesso") => show("success", message, description),
-      error: (description: string, message = "Erro") => show("error", message, description),
+      success: (description: ReactNode, message = "Sucesso") => show("success", message, description),
+      error: (description: ReactNode, message = "Erro") => show("error", message, description),
       /** Algo não deu certo ou pede cuidado, mas a ação não falhou. */
-      warning: (description: string, message = "Atenção") => show("warning", message, description),
-      info: (description: string, message = "Informação") => show("info", message, description),
+      warning: (description: ReactNode, message = "Atenção") => show("warning", message, description),
+      info: (description: ReactNode, message = "Informação") => show("info", message, description),
     };
   }, [notification]);
 }

@@ -58,6 +58,7 @@ export const companyService = {
 
     const { data } = await api.post<ApiResponse<ApiCompany>>(`/companies/${id}/logo`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
+      timeout: 120_000,
     });
     return data.data!;
   },

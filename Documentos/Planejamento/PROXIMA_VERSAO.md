@@ -16,6 +16,8 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Novidades e melhorias
 
+- **CFG-077** (backend e frontend, testado em 28/12/2026): o cadastro de usuário e o reenvio do convite respondem na hora e o e-mail sai depois (se falhar, quem pediu é avisado no sininho); as chamadas passam a ter tempo limite, com mensagem clara, e o e-mail de teste não é mais cortado. Sem mudança de banco nem de configuração.
+
 - **CFG-087** (backend e frontend, testado em 28/12/2026): o sininho do cabeçalho mostra as notificações do usuário, com a contagem de não lidas; quem cadastra um usuário (ou reenvia o convite) é avisado quando o e-mail não sai.
 
 - **CFG-072** (backend e frontend, testado em 28/12/2026; conferir na VM se o IP gravado é o de quem acessou): a tela de Auditoria passa a mostrar as entradas, as tentativas de entrada que falharam (com o motivo) e as saídas, com data, hora e IP, e permite filtrar por elas. Sem mudança de banco nem de configuração.
@@ -27,7 +29,7 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Correções
 
-(nenhuma)
+- **CFG-086** (backend, testado em 28/12/2026): o log do servidor não mostra mais dados da conta no login, e entrar no sistema grava só o último acesso.
 
 ## Interno (não afeta o servidor)
 

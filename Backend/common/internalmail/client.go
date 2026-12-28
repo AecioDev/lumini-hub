@@ -84,7 +84,7 @@ func NewClient(caller string, cfg *config.Config) *Client {
 		baseURL: cfg.Services.CoreURL,
 		caller:  caller,
 		cfg:     cfg,
-		// Maior que o limite de conexão SMTP do api.core (20 s): o erro de lá chega aqui em vez de estourar antes.
+		// Maior que o prazo das rotas de e-mail do api.core (25 s, com 20 s de SMTP): o erro de lá chega aqui.
 		http: &http.Client{Timeout: 30 * time.Second},
 	}
 }

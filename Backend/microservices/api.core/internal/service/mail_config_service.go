@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"strings"
 
@@ -230,6 +231,10 @@ func (s *MailConfigService) Send(companyID *uint, msg mail.Message) (*ResolvedMa
 		return nil, err
 	}
 	if err := s.sender.Send(resolved.Server, msg); err != nil {
+		var netErr *mail.NetworkError
+		if errors.As(err, &netErr) {
+			log.Printf("[e-mail] %v: %v", netErr, netErr.Cause)
+		}
 		return nil, &MailSendError{Err: err}
 	}
 	return resolved, nil

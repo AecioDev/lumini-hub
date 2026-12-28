@@ -125,12 +125,12 @@ func (h *UserHandler) GetUser(c *gin.Context) {
 
 // CreateUser cria um novo usuário
 // @Summary      Cria novo usuário
-// @Description  Cadastra um usuário com perfil (Role) associado
+// @Description  Cadastra um usuário com perfil (Role) associado. Responde sem esperar o e-mail ao novo usuário: se ele falhar, quem cadastrou recebe uma notificação
 // @Tags         Usuários
 // @Accept       json
 // @Produce      json
 // @Param        user  body      domain.CreateUserRequest  true  "Dados do Usuário"
-// @Success      201   {object}  utils.Response{data=domain.ApiUserDetail}
+// @Success      201   {object}  utils.Response{data=domain.ApiUser}
 // @Failure      400   {object}  utils.Response
 // @Failure      401   {object}  utils.Response
 // @Failure      500   {object}  utils.Response
@@ -165,14 +165,14 @@ func usernameFromContext(c *gin.Context) string {
 
 // ResendInvite reenvia o convite de um usuário que ainda não entrou no sistema
 // @Summary      Reenvia o convite do usuário
-// @Description  Gera um novo link de convite (o anterior deixa de valer) e reenvia o e-mail para o usuário que ainda não entrou no sistema
+// @Description  Gera um novo link de convite (o anterior deixa de valer) e reenvia o e-mail, sem esperar o envio, para o usuário que ainda não entrou no sistema. Falha no envio vira notificação para quem pediu
 // @Tags         Usuários
 // @Produce      json
 // @Param        id   path      int  true  "ID do Usuário"
 // @Success      200  {object}  utils.Response
 // @Failure      400  {object}  utils.Response
 // @Failure      404  {object}  utils.Response
-// @Failure      502  {object}  utils.Response
+// @Failure      500  {object}  utils.Response
 // @Router       /users/{id}/invite [post]
 // @Security     ApiKeyAuth
 func (h *UserHandler) ResendInvite(c *gin.Context) {
@@ -184,14 +184,13 @@ func (h *UserHandler) ResendInvite(c *gin.Context) {
 	err = h.userService.ResendInvite(id, utils.RoleFromGinContext(c), usernameFromContext(c), c.GetUint("userID"))
 	switch {
 	case err == nil:
-		utils.SuccessResponse(c, http.StatusOK, "Convite reenviado com sucesso", nil, nil)
+		utils.SuccessResponse(c, http.StatusOK, "Convite em envio", nil, nil)
 	case errors.Is(err, utils.ErrNotFound):
 		utils.ErrorResponse(c, http.StatusNotFound, "Usuário não encontrado", err.Error())
 	case errors.Is(err, service.ErrInviteNotAllowed):
 		utils.ErrorResponse(c, http.StatusBadRequest, err.Error(), err.Error())
 	default:
-		// Falha do e-mail (servidor recusou, e-mail não configurado...): o texto vem do api.core e é útil a quem cadastra.
-		utils.ErrorResponse(c, http.StatusBadGateway, "Não foi possível enviar o convite", err.Error())
+		utils.ErrorResponse(c, http.StatusInternalServerError, "Não foi possível gerar o convite", err.Error())
 	}
 }
 

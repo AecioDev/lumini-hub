@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -155,10 +156,13 @@ func (s *AuthService) Login(username, password string) (*LoginResponse, error) {
 		return nil, err
 	}
 
-	// Atualizar último login
+	// Atualizar último login: só a coluna, sem regravar o usuário nem mexer em updated_at. A falha não impede entrar.
 	now := time.Now()
 	user.LastLogin = &now
-	s.db.Save(&user)
+	if err := database.HideQueryValues(s.db).Model(&domain.User{}).Where("id = ?", user.ID).
+		UpdateColumn("last_login", now).Error; err != nil {
+		log.Printf("Login: não foi possível gravar o último acesso do usuário %d: %v", user.ID, err)
+	}
 
 	userDetail := domain.ApiUserDetailFromModel(user)
 	if menuItems, err := s.GetMenuItemsForUser(user); err == nil {

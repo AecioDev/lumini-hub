@@ -50,7 +50,7 @@ func TestConvite_UsuarioNasceSemSenhaUtilizavelEOEmailSai(t *testing.T) {
 	if err != nil {
 		t.Fatalf("criar: %v", err)
 	}
-	if !created.EmailSent || created.EmailError != "" || !created.PendingInvite {
+	if !created.PendingInvite {
 		t.Errorf("resposta inesperada: %+v", created)
 	}
 
@@ -111,8 +111,10 @@ func TestConvite_FalhaNoEmailNaoDesfazOCadastroEPermiteReenviar(t *testing.T) {
 	if err != nil {
 		t.Fatalf("o cadastro não pode falhar por causa do e-mail: %v", err)
 	}
-	if created.EmailSent || created.EmailError == "" {
-		t.Errorf("deveria informar a falha do envio: %+v", created)
+	var avisos int64
+	db.Model(&domain.Notification{}).Where("user_id = ?", solicitante).Count(&avisos)
+	if created.ID == 0 || avisos != 1 {
+		t.Errorf("a falha do envio deveria virar um aviso: %+v (%d)", created, avisos)
 	}
 	var count int64
 	db.Model(&domain.User{}).Where("email = ?", "novo@exemplo.com").Count(&count)
@@ -169,7 +171,7 @@ func TestCadastro_SemConviteExigeSenhaETrocaObrigatoriaValeSoSemConvite(t *testi
 	if err != nil {
 		t.Fatalf("criar: %v", err)
 	}
-	if !created.EmailSent || len(mailer.convites) != 0 {
+	if len(mailer.convites) != 0 {
 		t.Errorf("sem convite sai o e-mail de dados de acesso, não o convite: %+v", created)
 	}
 	if len(mailer.acessos) != 1 {
@@ -216,7 +218,7 @@ func TestTrocaDeSenha_OProprioUsuarioDesligaATrocaObrigatoria(t *testing.T) {
 }
 
 func TestCadastro_SemConviteEmailDeAcessoCarregaASenhaESeATrocaEObrigatoria(t *testing.T) {
-	svc, _, mailer, _, role := novoServicoDeUsuario(t)
+	svc, _, mailer, db, role := novoServicoDeUsuario(t)
 
 	// Sem troca obrigatória: o e-mail só sugere a troca.
 	req := pedidoDeUsuario(role)
@@ -229,14 +231,16 @@ func TestCadastro_SemConviteEmailDeAcessoCarregaASenhaESeATrocaEObrigatoria(t *t
 		t.Errorf("e-mail de acesso inesperado: %+v", mailer.acessos)
 	}
 
-	// Falha no e-mail: o usuário continua criado e a resposta diz que o e-mail não saiu.
+	// Falha no e-mail: o usuário continua criado e quem cadastrou é avisado.
 	mailer.err = errors.New("o endereço do sistema não está configurado")
 	req2 := domain.CreateUserRequest{Username: "outro.usuario", Name: "Outro", Email: "outro@exemplo.com", RoleID: role.ID, Password: "senha-livre-2"}
 	created, err := svc.CreateUser(req2, "ADMIN", "admin", solicitante)
 	if err != nil {
 		t.Fatalf("a falha do e-mail não pode impedir o cadastro: %v", err)
 	}
-	if created.EmailSent || created.EmailError == "" {
-		t.Errorf("deveria informar que o e-mail não saiu: %+v", created)
+	var avisos int64
+	db.Model(&domain.Notification{}).Where("user_id = ?", solicitante).Count(&avisos)
+	if created.ID == 0 || avisos != 1 {
+		t.Errorf("deveria avisar que o e-mail não saiu: %+v (%d)", created, avisos)
 	}
 }

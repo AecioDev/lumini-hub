@@ -33,10 +33,11 @@ type AuthEvent struct {
 type AuthAuditor func(c *gin.Context, event AuthEvent, latency time.Duration)
 
 // NewAuthAuditor grava os eventos em system_logs, em segundo plano como o LoggerMiddleware: uma
-// falha de gravação só aparece no log do servidor e não impede entrar nem sair.
+// falha de gravação só aparece no log do servidor e não impede entrar nem sair. O registro leva o nome da conta:
+// a gravação vai para o log sem os valores (CFG-086).
 func NewAuthAuditor(db *gorm.DB) AuthAuditor {
 	return func(c *gin.Context, event AuthEvent, latency time.Duration) {
-		saveInBackground(db, buildAuthEntry(c, event, latency))
+		saveInBackground(database.HideQueryValues(db), buildAuthEntry(c, event, latency))
 	}
 }
 

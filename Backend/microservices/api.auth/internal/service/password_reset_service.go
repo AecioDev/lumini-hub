@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -34,14 +35,40 @@ var ErrInvalidResetToken = errors.New("link inválido ou expirado: peça uma nov
 type PasswordResetService struct {
 	db     *gorm.DB
 	mailer internalmail.Sender
-	// dispatch executa o envio do e-mail fora da requisição, para que o tempo de resposta não revele se o
-	// e-mail existe. Os testes trocam por uma chamada direta.
+	// dispatch executa o envio do e-mail fora da requisição: a resposta não espera o servidor de e-mail (e o tempo
+	// dela não revela se o e-mail existe). Os testes trocam por uma chamada direta.
 	dispatch func(func())
 }
 
 // NewPasswordResetService cria o serviço. mailer pede o envio do e-mail ao api.core.
 func NewPasswordResetService(db *gorm.DB, mailer internalmail.Sender) *PasswordResetService {
-	return &PasswordResetService{db: db, mailer: mailer, dispatch: func(f func()) { go f() }}
+	return &PasswordResetService{db: db, mailer: mailer, dispatch: runInBackground}
+}
+
+// runInBackground é o dispatch de verdade. Um panic no envio não derruba o serviço. O valor do panic não vai para
+// o log, porque pode carregar dado do e-mail (senha provisória, link).
+func runInBackground(f func()) {
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("E-mail em segundo plano: panic (%T)\n%s", r, debug.Stack())
+			}
+		}()
+		f()
+	}()
+}
+
+// sendMail chama o envio e transforma um panic em falha, para quem pediu também ser avisado.
+func sendMail(send func(ctx context.Context) error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("Envio de e-mail: panic (%T)\n%s", r, debug.Stack())
+			err = errors.New("falha inesperada no envio")
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	defer cancel()
+	return send(ctx)
 }
 
 // ForgotPassword cria um token e dispara o e-mail para a conta ativa com esse e-mail. Não devolve erro quando
@@ -119,18 +146,16 @@ func (s *PasswordResetService) createToken(userID uint, purpose string, ttl time
 	return token, nil
 }
 
-// IssueInvite cria o link de convite do usuário (válido por InviteTTL, invalidando os links anteriores dele) e
-// pede o e-mail ao api.core na hora, sem enviar em segundo plano: quem cadastra precisa saber se o e-mail saiu.
-// Quando o link foi criado mas o e-mail falhou, devolve mailErr e err nil (o convite pode ser reenviado).
-func (s *PasswordResetService) IssueInvite(user domain.User, invitedBy string) (mailErr error, err error) {
+// IssueInvite cria o link de convite do usuário (válido por InviteTTL, invalidando os links anteriores dele) antes de
+// responder e pede o e-mail ao api.core em segundo plano. O erro devolvido é o de gerar o link (nada é enviado). A
+// falha do envio chega a onFailure, depois que quem chamou já pode ter respondido.
+func (s *PasswordResetService) IssueInvite(user domain.User, invitedBy string, onFailure func(error)) error {
 	token, err := s.createToken(user.ID, domain.TokenPurposeInvite, InviteTTL, "")
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
-	defer cancel()
-	mailErr = s.mailer.SendUserInvite(ctx, internalmail.UserInviteRequest{
+	request := internalmail.UserInviteRequest{
 		To:          user.Email,
 		Name:        user.Name,
 		Username:    user.Username,
@@ -138,31 +163,36 @@ func (s *PasswordResetService) IssueInvite(user domain.User, invitedBy string) (
 		CompanyID:   user.CompanyID,
 		ExpiresDays: int(InviteTTL.Hours() / 24),
 		InvitedBy:   invitedBy,
-	})
-	if mailErr != nil {
-		log.Printf("Convite de usuário: e-mail não enviado ao usuário %d: %v", user.ID, mailErr)
 	}
-	return mailErr, nil
+	userID := user.ID
+	s.dispatch(func() {
+		if err := sendMail(func(ctx context.Context) error { return s.mailer.SendUserInvite(ctx, request) }); err != nil {
+			log.Printf("Convite de usuário: e-mail não enviado ao usuário %d: %v", userID, err)
+			onFailure(err)
+		}
+	})
+	return nil
 }
 
-// SendWelcome pede ao api.core o e-mail com os dados de acesso (usuário e senha provisória) de um usuário cadastrado
-// com senha inicial. Na hora, como o convite: quem cadastra precisa saber se o e-mail saiu. A senha só passa por aqui,
-// em memória, a caminho do e-mail: nunca é gravada nem vai para o log.
-func (s *PasswordResetService) SendWelcome(user domain.User, password string, mustChangePassword bool) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
-	defer cancel()
-	err := s.mailer.SendUserWelcome(ctx, internalmail.UserWelcomeRequest{
+// SendWelcome pede ao api.core, em segundo plano, o e-mail com os dados de acesso (usuário e senha provisória) de um
+// usuário cadastrado com senha inicial. A senha só passa por aqui, em memória, até o fim do envio: nunca é gravada
+// nem vai para o log. A falha do envio chega a onFailure.
+func (s *PasswordResetService) SendWelcome(user domain.User, password string, mustChangePassword bool, onFailure func(error)) {
+	request := internalmail.UserWelcomeRequest{
 		To:                 user.Email,
 		Name:               user.Name,
 		Username:           user.Username,
 		Password:           password,
 		CompanyID:          user.CompanyID,
 		MustChangePassword: mustChangePassword,
-	})
-	if err != nil {
-		log.Printf("Cadastro de usuário: e-mail de acesso não enviado ao usuário %d: %v", user.ID, err)
 	}
-	return err
+	userID := user.ID
+	s.dispatch(func() {
+		if err := sendMail(func(ctx context.Context) error { return s.mailer.SendUserWelcome(ctx, request) }); err != nil {
+			log.Printf("Cadastro de usuário: e-mail de acesso não enviado ao usuário %d: %v", userID, err)
+			onFailure(err)
+		}
+	})
 }
 
 // ResetPassword troca a senha da conta dona do token e o inutiliza (junto com qualquer outro pedido aberto dela).

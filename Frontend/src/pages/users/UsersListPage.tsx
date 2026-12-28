@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { EditOutlined, EyeOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
+import { BellOutlined, EditOutlined, EyeOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   Avatar,
   Button,
@@ -90,11 +90,16 @@ export function UsersListPage() {
     };
   }, [page, debouncedSearch, filters, feedback]);
 
-  // Gera um novo link e reenvia o e-mail de convite (o link anterior deixa de valer).
+  // Gera um novo link e pede o reenvio do convite (o link anterior deixa de valer); o e-mail sai em segundo plano.
   const resendInvite = async (user: ApiUser) => {
     try {
       await userService.resendInvite(user.id);
-      feedback.success(`Convite reenviado para ${user.email}.`);
+      feedback.success(
+        <>
+          Convite a caminho de {user.email}. Se o e-mail não sair, você será avisado nas Notificações{" "}
+          <BellOutlined aria-hidden />.
+        </>
+      );
     } catch (error) {
       feedback.error(getApiErrorMessage(error, "Não foi possível reenviar o convite."), "Convite não enviado");
     }
