@@ -12,7 +12,7 @@ import (
 type AuditLogFilterRequest struct {
 	Search     string     `json:"search" binding:"omitempty,max=100"`
 	EntityType string     `json:"entity_type" binding:"omitempty,max=50"`
-	Method     string     `json:"method" binding:"omitempty,oneof=POST PUT PATCH DELETE"`
+	Method     string     `json:"method" binding:"omitempty,oneof=POST PUT PATCH DELETE LOGIN LOGIN_FAILED LOGOUT"`
 	UserID     uint       `json:"user_id"`
 	DateFrom   *time.Time `json:"date_from"`
 	DateTo     *time.Time `json:"date_to"`
@@ -45,7 +45,8 @@ type ApiAuditLog struct {
 	IPAddress  string    `json:"ip_address"`
 	Status     int       `json:"status"`
 	// Detalhes do que mudou: "changes" (campo -> de/para, numa alteração), "after" (objeto criado),
-	// "before" (objeto excluído) ou "truncated" (campos de um conteúdo grande demais para guardar).
+	// "before" (objeto excluído), "truncated" (campos de um conteúdo grande demais para guardar) ou
+	// "reason" (motivo de um LOGIN_FAILED: invalid_password, inactive_user ou unknown_user).
 	Details map[string]any `json:"details,omitempty"`
 }
 

@@ -14,6 +14,8 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Novidades e melhorias
 
+- **CFG-072** (backend e frontend, testado em 28/12/2026; conferir na VM se o IP gravado é o de quem acessou): a tela de Auditoria passa a mostrar as entradas, as tentativas de entrada que falharam (com o motivo) e as saídas, com data, hora e IP, e permite filtrar por elas. Sem mudança de banco nem de configuração.
+
 - **CFG-073** (backend, testado em 28/12/2026): as listas devolvem no máximo 100 registros por vez.
 
 - **CFG-074** (frontend, testado em 28/12/2026): o sistema abre mais rápido, baixando cada tela só quando ela é aberta; se uma versão nova for publicada com a aba aberta, a página se atualiza sozinha, e sem conexão aparece um aviso com "Tentar novamente".

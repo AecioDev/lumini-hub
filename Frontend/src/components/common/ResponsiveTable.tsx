@@ -150,6 +150,7 @@ function TableSkeleton<T extends object>({
           key: index,
           title: column.title as ReactNode,
           width: column.width,
+          fixed: column.fixed,
           render: () => <SkeletonLine width="80%" height={twoLineRows ? 40 : 24} />,
         }))}
       />

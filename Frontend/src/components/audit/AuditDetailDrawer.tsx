@@ -1,6 +1,7 @@
 import { Descriptions, Drawer, Empty, Space, Table, Tag, Typography } from "antd";
 import dayjs from "dayjs";
 import type { ApiAuditLog } from "@/types/audit";
+import { ACCESS_ENTITY_LABEL, ACCESS_ENTITY_TYPE, failureReasonLabel } from "@/utils/audit";
 
 interface AuditDetailDrawerProps {
   log: ApiAuditLog | null;
@@ -90,6 +91,8 @@ export function AuditDetailDrawer({ log, onClose }: AuditDetailDrawerProps) {
   const after = details?.after as Record<string, unknown> | undefined;
   const before = details?.before as Record<string, unknown> | undefined;
   const truncated = details?.truncated as string[] | undefined;
+  // Entrada, falha e saída não têm conteúdo: os dados do topo bastam.
+  const isAccess = log?.entity_type === ACCESS_ENTITY_TYPE;
 
   return (
     <Drawer title="Detalhes da auditoria" open={log !== null} onClose={onClose} width={560}>
@@ -99,7 +102,10 @@ export function AuditDetailDrawer({ log, onClose }: AuditDetailDrawerProps) {
             <Descriptions.Item label="Data e hora">{dayjs(log.created_at).format("DD/MM/YYYY HH:mm:ss")}</Descriptions.Item>
             <Descriptions.Item label="Usuário">{log.username || (log.user_id ? `Usuário ${log.user_id}` : "—")}</Descriptions.Item>
             <Descriptions.Item label="Rota"><code>{log.action}</code></Descriptions.Item>
-            <Descriptions.Item label="Registro">{log.entity_id ? `${log.entity_type} #${log.entity_id}` : log.entity_type}</Descriptions.Item>
+            <Descriptions.Item label="Registro">
+              {isAccess ? ACCESS_ENTITY_LABEL : log.entity_id ? `${log.entity_type} #${log.entity_id}` : log.entity_type}
+            </Descriptions.Item>
+            {details?.reason && <Descriptions.Item label="Motivo">{failureReasonLabel(details.reason)}</Descriptions.Item>}
             <Descriptions.Item label="IP">{log.ip_address}</Descriptions.Item>
           </Descriptions>
 
@@ -126,7 +132,7 @@ export function AuditDetailDrawer({ log, onClose }: AuditDetailDrawerProps) {
               O conteúdo era grande demais para ser guardado. Campos envolvidos: {truncated.join(", ")}.
             </Typography.Paragraph>
           )}
-          {!changes && !after && !before && !truncated && (
+          {!isAccess && !changes && !after && !before && !truncated && (
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
               description="Sem detalhes do conteúdo para esta ação (o sistema não guarda o antes e o depois dela, ou nada mudou)."

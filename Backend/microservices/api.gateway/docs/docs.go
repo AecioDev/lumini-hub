@@ -3644,7 +3644,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "details": {
-                    "description": "Detalhes do que mudou: \"changes\" (campo -\u003e de/para, numa alteração), \"after\" (objeto criado),\n\"before\" (objeto excluído) ou \"truncated\" (campos de um conteúdo grande demais para guardar).",
+                    "description": "Detalhes do que mudou: \"changes\" (campo -\u003e de/para, numa alteração), \"after\" (objeto criado),\n\"before\" (objeto excluído), \"truncated\" (campos de um conteúdo grande demais para guardar) ou\n\"reason\" (motivo de um LOGIN_FAILED: invalid_password, inactive_user ou unknown_user).",
                     "type": "object",
                     "additionalProperties": {}
                 },
@@ -4430,7 +4430,10 @@ const docTemplate = `{
                         "POST",
                         "PUT",
                         "PATCH",
-                        "DELETE"
+                        "DELETE",
+                        "LOGIN",
+                        "LOGIN_FAILED",
+                        "LOGOUT"
                     ]
                 },
                 "order_by_column": {

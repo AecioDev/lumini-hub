@@ -56,7 +56,8 @@ definitions:
         additionalProperties: {}
         description: |-
           Detalhes do que mudou: "changes" (campo -> de/para, numa alteração), "after" (objeto criado),
-          "before" (objeto excluído) ou "truncated" (campos de um conteúdo grande demais para guardar).
+          "before" (objeto excluído), "truncated" (campos de um conteúdo grande demais para guardar) ou
+          "reason" (motivo de um LOGIN_FAILED: invalid_password, inactive_user ou unknown_user).
         type: object
       entity_id:
         type: string
@@ -587,6 +588,9 @@ definitions:
         - PUT
         - PATCH
         - DELETE
+        - LOGIN
+        - LOGIN_FAILED
+        - LOGOUT
         type: string
       order_by_column:
         maxLength: 50

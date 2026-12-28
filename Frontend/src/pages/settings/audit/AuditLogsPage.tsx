@@ -6,6 +6,7 @@ import { auditService } from "@/services/audit/audit-service";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import type { ApiAuditLog, AuditLogFilterRequest } from "@/types/audit";
+import { ACCESS_ENTITY_LABEL, ACCESS_ENTITY_TYPE, failureReasonLabel } from "@/utils/audit";
 import { PageHeader } from "@/components/common/PageHeader";
 import { FilterButton, FilterDrawer } from "@/components/common/FilterDrawer";
 import { FormField } from "@/components/common/FormField";
@@ -31,6 +32,9 @@ const METHOD_LABEL: Record<string, { text: string; color: string }> = {
   PUT: { text: "Alterou", color: "processing" },
   PATCH: { text: "Alterou", color: "processing" },
   DELETE: { text: "Excluiu", color: "error" },
+  LOGIN: { text: "Entrou", color: "success" },
+  LOGIN_FAILED: { text: "Falha ao entrar", color: "error" },
+  LOGOUT: { text: "Saiu", color: "default" },
 };
 
 // Nomes das entidades como aparecem na auditoria (o primeiro trecho da rota); o que não está aqui
@@ -45,6 +49,7 @@ const ENTITY_LABEL: Record<string, string> = {
   customers: "Clientes",
   suppliers: "Fornecedores",
   integrations: "Integrações",
+  [ACCESS_ENTITY_TYPE]: ACCESS_ENTITY_LABEL,
 };
 
 const entityLabel = (type: string) => ENTITY_LABEL[type] ?? type;
@@ -114,6 +119,7 @@ export function AuditLogsPage() {
         {label && <Tag color={label.color}>{label.text}</Tag>}
         {entityLabel(log.entity_type)}
         {log.entity_id && <span style={{ opacity: 0.6 }}> #{log.entity_id}</span>}
+        {log.details?.reason && <span style={{ opacity: 0.6 }}> · {failureReasonLabel(log.details.reason)}</span>}
       </>
     );
   };
@@ -132,7 +138,7 @@ export function AuditLogsPage() {
 
   return (
     <div>
-      <PageHeader title="Auditoria" subtitle="Quem alterou o quê no sistema, e quando" />
+      <PageHeader title="Auditoria" subtitle="Quem acessou o sistema e alterou o quê, e quando" />
 
       <Card>
         <ListToolbar
@@ -151,7 +157,9 @@ export function AuditLogsPage() {
               { label: "IP", value: (log) => log.ip_address },
             ],
           }}
-          scroll={{ x: "max-content" }}
+          // Largura mínima em número (e não "max-content"): a tabela ocupa o cartão, o texto quebra ou é
+          // cortado, e só há rolagem lateral em tela estreita, com o olhinho fixo à esquerda.
+          scroll={{ x: 900 }}
           rowKey="id"
           loading={loading}
           dataSource={logs}
@@ -163,14 +171,25 @@ export function AuditLogsPage() {
             showSizeChanger: false,
           }}
           columns={[
-            { title: "ID", dataIndex: "id", width: 80 },
-            { title: "Data e hora", dataIndex: "created_at", render: formatDate },
-            { title: "Usuário", key: "user", render: (_, log) => renderUser(log) },
+            {
+              title: "Ações",
+              key: "actions",
+              width: 72,
+              fixed: "left",
+              render: (_, log) => <RowActionButtons actions={rowActions(log)} />,
+            },
+            { title: "ID", dataIndex: "id", width: 70 },
+            { title: "Data e hora", dataIndex: "created_at", width: 180, render: formatDate },
+            { title: "Usuário", key: "user", width: 140, ellipsis: true, render: (_, log) => renderUser(log) },
             { title: "O que foi feito", key: "what", render: (_, log) => renderWhat(log) },
-            { title: "Campos alterados", key: "fields", render: (_, log) => changedFields(log) || "—" },
-            { title: "Rota", dataIndex: "action", render: (action: string) => <code>{action}</code> },
-            { title: "IP", dataIndex: "ip_address" },
-            { title: "Ações", key: "actions", render: (_, log) => <RowActionButtons actions={rowActions(log)} /> },
+            {
+              title: "Campos alterados",
+              key: "fields",
+              width: 180,
+              ellipsis: true,
+              render: (_, log) => changedFields(log) || "—",
+            },
+            { title: "IP", dataIndex: "ip_address", width: 150, ellipsis: true },
           ]}
         />
       </Card>
@@ -203,6 +222,9 @@ export function AuditLogsPage() {
                   { value: "POST", label: "Criou" },
                   { value: "PUT", label: "Alterou" },
                   { value: "DELETE", label: "Excluiu" },
+                  { value: "LOGIN", label: "Entrou" },
+                  { value: "LOGIN_FAILED", label: "Falha ao entrar" },
+                  { value: "LOGOUT", label: "Saiu" },
                 ]}
               />
             </FormField>

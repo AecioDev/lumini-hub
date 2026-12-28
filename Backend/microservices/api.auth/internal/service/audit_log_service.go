@@ -70,7 +70,7 @@ func apiAuditLogFromModel(entry database.SystemLog) domain.ApiAuditLog {
 	if username, ok := entry.Details["username"].(string); ok {
 		item.Username = username
 	}
-	for _, key := range []string{"changes", "after", "before", "truncated"} {
+	for _, key := range []string{"changes", "after", "before", "truncated", "reason"} {
 		if value, ok := entry.Details[key]; ok {
 			if item.Details == nil {
 				item.Details = map[string]any{}

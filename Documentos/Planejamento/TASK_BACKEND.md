@@ -1,93 +1,81 @@
-# Tarefa de backend: teto de registros por página e limite de conexões com o banco
+# Tarefa de backend: registro de acessos (login, falha de login e saída)
 
 - **Sprint:** 2
-- **Situação:** Concluída (rodada 2)
-- **IDs:** CFG-073 (teto por página) e CFG-076 (conexões)
+- **Situação:** Concluída (rodada 1)
+- **ID:** CFG-072
 - **Escrita em:** 28/12/2026
-- **Área:** `Backend/`. Exceção desta tarefa: repassar as variáveis novas em `deploy/docker-compose.prod.yml` e `deploy/.env.example`. Mais as regras em `.claude/rules/` e `GEMINI.md`.
-- **Depende de:** nada. Sem mudança de banco, rota, permissão ou tela.
-- **Tarefa anterior (CFG-071, backup):** está em commit, no `2caf8d6`; falta só o usuário conferir a cópia das 3h, anotado em `SPRINT_ATUAL.md`.
+- **Área:** `Backend/`, mais `.claude/rules/auditoria.md` e `GEMINI.md`
+- **Depende de:** nada. A tela é a `TASK_FRONTEND.md`, feita ao mesmo tempo com o contrato abaixo. Sem mudança de banco, rota ou permissão.
 
 ## Objetivo
 
-Nenhuma busca devolve mais de 100 registros por vez, e nenhum serviço abre conexões sem limite com o Postgres.
+Gravar em `system_logs` cada entrada, falha de entrada e saída, com data, hora e IP, para consulta na tela de Auditoria.
 
 ## Situação atual
 
-- `common/utils/pagination.go`: `PaginationFromFilter` e `GetPaginationParams` aceitam qualquer tamanho, e `Paginate` usa o que receber (divide por `Limit`, então zero causaria `panic`). Algumas buscas, como as de `api.integrations`, podem montar a paginação sem passar pelas duas funções.
-- As telas pedem no máximo 20 por página.
-- `common/database/db.go`: `InitDB`, usado pelos três serviços com banco, não define limite. O padrão do Postgres são 100 conexões ao todo.
+`/api/auth/*` fica fora do `LoggerMiddleware`, que também ignora respostas a partir de 400. `users.last_login` guarda só o último acesso. `system_logs` nunca é apagada, o que já atende ao prazo mínimo de 6 meses.
 
-## Decisões fechadas: CFG-073
+## Contrato (vale para as duas tarefas)
 
-1. Teto de **100**, numa constante única em `common/utils`. Acima disso, usa 100, sem devolver erro.
-2. A garantia fica em `Paginate`, por onde toda lista passa, e as duas funções também já devolvem o valor ajustado. Tamanho zero ou negativo vira 10, o padrão atual.
-3. A resposta informa o tamanho realmente usado (`limit`) e o `total_pages` calculado com ele.
-4. Listas que não são paginadas (por exemplo, a de empresas visíveis) não mudam.
+| Evento | `action` | `user_id` | `username` | `details.reason` |
+|---|---|---|---|---|
+| Entrou | `LOGIN /api/auth/login` | da conta | da conta | ausente |
+| Falha | `LOGIN_FAILED /api/auth/login` | da conta, se existir | da conta, se existir | `invalid_password`, `inactive_user` ou `unknown_user` |
+| Saiu | `LOGOUT /api/auth/logout` | da sessão | da sessão | ausente |
 
-## Decisões fechadas: CFG-076
+`entity_type` é `auth` nos três, e `entity_id` fica vazio. O filtro `method` passa a aceitar também `LOGIN`, `LOGIN_FAILED` e `LOGOUT`. A API devolve `reason` dentro de `details`, junto de `changes`, `after` etc.
 
-1. Limites **por serviço**, aplicados em `InitDB`:
+## Decisões fechadas
 
-| Variável | Padrão | Significado |
-|---|---|---|
-| `DB_MAX_OPEN_CONNS` | 20 | Máximo de conexões abertas |
-| `DB_MAX_IDLE_CONNS` | 5 | Máximo de conexões paradas, prontas para uso |
-| `DB_CONN_MAX_LIFETIME_MIN` | 30 | Minutos até renovar uma conexão |
-| `DB_CONN_MAX_IDLE_MIN` | 5 | Minutos até fechar uma conexão parada |
-
-   Com os padrões, os três serviços somam no máximo 60, e sobra espaço para backup, migração e consultas à mão.
-2. Sem as variáveis, valem os padrões: nenhum `.env` precisa mudar.
-3. Valor que não seja número inteiro maior que zero, ou máximo de paradas acima do de abertas, impede o serviço de subir, com mensagem que diz a variável e o que é aceito (como em `DB_AUTO_MIGRATE`). Zero não é aceito, porque para o Go significa "sem limite".
-4. Nenhuma conexão pode ficar esperando outra dentro da mesma operação: código que, segurando uma transação, pede outra conexão pode travar tudo quando o limite é atingido. Se existir algum caso assim, corrigir se for simples e local; se não, parar e relatar.
+1. **Nada do que foi digitado é gravado.** Se a conta não existe, o registro sai sem nome e com `unknown_user`, porque é comum digitar a senha no campo de usuário. Nunca gravar senha, token nem o corpo do pedido.
+2. A resposta do login não muda: usuário inexistente e senha errada continuam com a mesma mensagem e o mesmo tempo. O motivo só aparece na Auditoria.
+3. `LOGIN` só é gravado quando o login dá certo por completo. Pedido inválido (400), bloqueio por excesso de tentativas (429) e erro interno não geram registro.
+4. Renovação de sessão, `/me`, favoritos, troca de empresa ativa e recuperação de senha continuam fora.
+5. Gravação em segundo plano, como no `LoggerMiddleware`: falha ao gravar vai para o log do servidor e nunca impede entrar ou sair. Reaproveitar o que já existe (corte de tamanhos, user agent, status), sem duplicar.
+6. IP pelo `c.ClientIP()`, igual ao resto da auditoria.
+7. O que um usuário `DEVELOP` fez, inclusive falha na conta dele, continua visível só para DEVELOP (regra atual, por `user_id`).
 
 ## Fica de fora
 
-- Tempo limite de consultas e do servidor (CFG-077), PgBouncer e mudança na configuração do Postgres.
-- Telas, inclusive opção de escolher o tamanho da página.
+Bloqueio de conta por tentativas (CFG-055), limpeza de registros antigos, lista de sessões ativas e registro da recuperação de senha.
 
 ## Critérios de aceite
 
-1. Pedido de 1.000 registros, por `POST .../filter` e por query string, devolve no máximo 100, com `limit` 100 e `total_pages` coerente. De 1 a 100, igual a hoje. Zero e negativo, 10.
-2. Uma busca que monte a paginação à mão também respeita o teto e não causa `panic`.
-3. Os três serviços usam os limites, com e sem as variáveis no ambiente.
-4. Valores inválidos impedem a subida com mensagem clara, sem mostrar senha nem o endereço do banco.
-5. Com muitos pedidos ao mesmo tempo, as conexões não passam do limite, todos terminam e nada trava.
-6. `go build work`, `go vet work` e `go test work` sem erros.
-7. Documentação: variáveis em `Backend/.env.example`, `deploy/.env.example`, compose e `banco.md`; teto em `backend.md`; `GEMINI.md` em dia, abaixo de 24.000 bytes.
+1. Os cinco casos (entrar por usuário e por e-mail, senha errada, conta inexistente, conta inativa, sair) geram exatamente um registro, conforme o contrato.
+2. Nenhum texto digitado aparece em `system_logs` nem no log do servidor.
+3. Os casos da decisão 3 e as rotas da decisão 4 não geram registro.
+4. O filtro por `LOGIN` não traz `LOGIN_FAILED`; os filtros antigos seguem iguais, e valor desconhecido dá 400.
+5. Quem não é DEVELOP não vê os acessos de contas DEVELOP.
+6. Com a gravação da auditoria falhando, entrar e sair funcionam.
+7. Swagger regerado, regra em `auditoria.md` e resumo no `GEMINI.md` (abaixo de 24.000 bytes).
 
 ## Divisão dos testes (para não repetir)
 
-- **Executor:** `go build work`, `go vet work`, `go test work` e testes automáticos para as decisões 1 a 3 dos dois itens.
-- **Revisor:** critérios 3 a 5 e a decisão 4 do CFG-076, com os testes de banco rodando em Postgres descartável, e a leitura do restante.
-- **Usuário:** as listas no navegador, depois de reiniciar o backend.
+- **Executor:** `go build work`, `go vet work`, `go test work` sem banco, e testes automáticos do contrato (os que precisam de banco seguem o padrão do projeto e são ignorados sem `TEST_DATABASE_URL`).
+- **Revisor:** critérios 1 a 6 com Postgres descartável.
+- **Usuário:** o roteiro na tela e, depois da publicação, se o IP gravado na VM é o de quem acessou.
 
 ## Andamento
 
 ### Resumo Executor: rodada 1 (28/12/2026)
-- **Feito:** CFG-073: `utils.MaxPageSize` = 100, aplicado em `Paginate`, `PaginationFromFilter` e `GetPaginationParams` (zero ou negativo vira 10). CFG-076: quatro variáveis no `config.Load()` (em branco = padrão) e limites aplicados em `InitDB`; variáveis documentadas e repassadas no compose.
-- **Arquivos alterados:** `Backend/common/{utils/pagination.go,config/config.go,database/db.go}`, testes novos (`pagination_limit_test.go`, `config_pool_test.go`, `db_test.go`), `Backend/.env.example`, `deploy/.env.example`, `deploy/docker-compose.prod.yml`, `.claude/rules/{backend,banco}.md`, `GEMINI.md`, `PROXIMA_VERSAO.md`, `BACKLOG.md`.
-- **Validação:** `go build work`, `go vet work` e `go test work` sem erros (sem `TEST_DATABASE_URL`: testes de Postgres ignorados).
-- **Decisão 4 (CFG-076):** nenhum caso achado. Os blocos `uow.Execute` usam só o `uow` recebido (inclusive nos validadores), os `db.Transaction` usam só o `tx`, e a migração com trava roda tudo na mesma conexão (`db.Connection`). Nada corrigido.
-- **Não verificado / avisos:** nada testado contra Postgres (carga, subida com pool pequeno). `DB_MAX_OPEN_CONNS` abaixo de 5 sem `DB_MAX_IDLE_CONNS` impede a subida, porque o padrão de paradas passa do máximo de abertas (leitura literal da decisão 3).
+- **Feito:** `LOGIN`, `LOGIN_FAILED` e `LOGOUT` gravados pelo `api.auth` conforme o contrato (`middlewares.AuthAuditor`, em segundo plano); filtro `method` e `reason` em `details`; Swagger, `auditoria.md` e `GEMINI.md`. A busca do login usa `database.HideQueryValues`: em development o GORM escrevia o texto digitado no log (critério 2). Conta inativa com senha errada sai como `invalid_password`.
+- **Arquivos alterados:** `common/middlewares/{logger.go, auth_audit.go}`, `common/database/hide_values.go`, `api.auth/internal/{handlers/auth.go, service/auth_service.go, service/audit_log_service.go, domain/audit_log.go}`, Swagger e cinco arquivos de teste.
+- **Validação:** `go build work`, `go vet work` e `go test work` (sem banco) passaram; `go build main.go` dos três serviços, também.
+- **Não verificado / avisos:** `api.auth/internal/routes/auth_audit_test.go` (`TestAuditoriaDeSessao` e `..._FalhaAoGravarNaoImpede`: critérios 1 a 4 e 6) precisa de Postgres e nunca rodou. Sem teste próprio: critério 5 (regra por `user_id` inalterada), 429 e o resultado do filtro `LOGIN` no SQL.
 
-### Resumo Revisor: rodada 1 (28/12/2026): CORREÇÕES
-- **Conferido:** `go test work` com Postgres 15 descartável (334 PASS, 0 FAIL, 0 SKIP). `api.auth` e `api.core` em containers, banco vazio e pool 1/1: migração, seed e carga sem travar. Com pool 3/2, todos os pedidos terminaram e o pico foi de 3 conexões por serviço, com a auditoria gravando o antes e o depois. Valores inválidos impedem a subida, sem senha nem endereço. Compose válido, `GEMINI.md` com 20.580 bytes, nenhum caso da decisão 4.
-- **R1.1** `Backend/microservices/api.auth/internal/domain/user.go:78`, `permission.go:65` e `audit_log.go:21`: o `binding:"omitempty,max=100"` de `PageSize` faz `POST /users/filter`, `/permissions/filter` e `/audit-logs/filter` com 1.000 responderem 400 ("page_size: valor máximo 100"). A decisão 1 do CFG-073 e o critério 1 pedem usar 100 sem erro → tirar o `max=100` desses três campos, cobrir com teste e regerar o Swagger se o `maximum` sair dele.
-- **R1.2** `Backend/common/config/config.go` (conferência de paradas x abertas): com só `DB_MAX_OPEN_CONNS=3`, a mensagem é "DB_MAX_IDLE_CONNS (5) não pode ser maior que DB_MAX_OPEN_CONNS (3)". Ela não diz que 5 é o padrão nem o que fazer → completar, por exemplo: "defina DB_MAX_IDLE_CONNS com até 3 (sem a variável, vale 5) ou aumente DB_MAX_OPEN_CONNS".
+### Resumo Revisor: rodada 1 (28/12/2026): APROVADO
+- **Conferido:** critérios 1 a 6 com Postgres descartável e o `api.auth` real em development; critério 7 por leitura. Sem correções.
+- **Testes:** `common` e `api.auth` passaram com banco, inclusive os dois novos de `internal/routes`. À parte: os 5 casos (um registro cada), 400, 429 (20 gravados, 3 bloqueados sem registro), erro interno e rotas da decisão 4 sem registro; filtro `LOGIN` sem `LOGIN_FAILED`; ADMIN não vê acessos nem falhas de conta DEVELOP; entrar e sair com `system_logs` indisponível; 120 falhas simultâneas sem perda, duplicação nem troca de dados.
+- **Texto digitado:** nenhuma ocorrência em `system_logs` nem no log, também com erro, lentidão e queda do banco.
+- **Resposta e tempo do login:** iguais aos da versão anterior.
+- **IP:** pelo Caddy e pelo gateway, cabeçalho forjado foi ignorado. Direto no gateway o IP pode ser forjado (já era assim); na publicação essa porta não fica exposta.
+- **Avisos (já existiam, fora desta tarefa):** em development, o `last_login` salvo no login escreve no log o usuário, o e-mail e o hash da senha da conta (nunca a senha); erro interno no login responde 401, não 500.
+- **Não verificado:** detector de corrida do Go (falta `gcc`; conferido por leitura e carga) e o IP real na VM.
+- **Ocorrência no teste:** 3 tentativas de login com conta fictícia (`chefe`) foram, por engano, para o gateway local do usuário (porta 4000). Podem aparecer na Auditoria dele como falhas de conta inexistente.
 
-### Resumo Executor: rodada 2 (28/12/2026)
-- **R1.1:** corrigido. `max=100` retirado do `page_size` de usuários, permissões e auditoria; não há outro `max=`/`min=` de paginação em `Backend/`. Teste novo `filter_page_size_test.go` e Swagger regerado (só saiu o `maximum`).
-- **R1.2:** corrigido. A mensagem diz quando o 5 é o padrão e manda definir `DB_MAX_IDLE_CONNS` com até o máximo de abertas; teste ajustado.
-- **Validação:** `go build work`, `go vet work` e testes de `common` e `api.auth` sem erros, sem banco.
+### Resumo PO: rodada 1 (28/12/2026): LIBERADA PARA TESTE
+- Roteiro com o usuário, junto com a tela: reiniciar o backend; entrar por usuário e por e-mail; senha errada; conta inexistente; conta inativa; sair; filtros; celular.
+- Depois da publicação: conferir na VM se o IP gravado é o de quem acessou.
 
-### Resumo PO: rodada 2 (28/12/2026): LIBERADA PARA TESTE
-- **R1.1 e R1.2 conferidos pelo PO, sem nova passagem pelo Revisor:** mudança pequena (três `binding`, uma mensagem e o Swagger). Testes dos pacotes alterados passaram.
-- **Roteiro:**
-  1. Fechar as janelas dos serviços e rodar o `run_services.bat`: os serviços sobem sem mudar o `.env`.
-  2. Listas de Clientes, Fornecedores, Usuários, Permissões e Auditoria: abrir, buscar, filtrar e trocar de página.
-  3. Cadastrar e editar um cliente, e escolher cidade.
-  4. Pedir 1.000 registros direto na API da Auditoria: volta sem erro, com `limit` 100.
-
-### Resumo PO: rodada 2 (28/12/2026): CONCLUÍDA
-- Testada e aprovada pelo usuário em 28/12/2026. Pedido de 1.000 registros na Auditoria, que tinha 143: voltaram 100, sem erro.
+### Resumo PO: rodada 1 (28/12/2026): CONCLUÍDA
+- Roteiro testado e aprovado pelo usuário em 28/12/2026.

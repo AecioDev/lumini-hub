@@ -9,6 +9,7 @@ import (
 	"lumini-hub/api.auth/internal/domain"
 	"lumini-hub/api.auth/internal/repository"
 	"lumini-hub/common/config"
+	"lumini-hub/common/database"
 	"lumini-hub/common/dbversion"
 	"lumini-hub/common/utils"
 
@@ -76,6 +77,27 @@ func (s *AuthService) GetMenuItemsForUser(user domain.User) ([]domain.ApiUserMen
 	return domain.FilterMenuTreeForUser(tree, userPermissionCodes, role), nil
 }
 
+// Motivos de uma falha de login, gravados na auditoria (a resposta da API não os diferencia).
+const (
+	LoginFailureInvalidPassword = "invalid_password"
+	LoginFailureInactiveUser    = "inactive_user"
+	LoginFailureUnknownUser     = "unknown_user"
+)
+
+// LoginFailure é a recusa de um login, com o que a auditoria precisa saber. A mensagem é a do erro
+// original. UserID e Username são os da conta (nunca o que foi digitado) e ficam vazios quando ela
+// não existe.
+type LoginFailure struct {
+	UserID   uint
+	Username string
+	Reason   string
+	err      error
+}
+
+func (f *LoginFailure) Error() string { return f.err.Error() }
+
+func (f *LoginFailure) Unwrap() error { return f.err }
+
 // findUserForLogin busca o usuário pelo que foi digitado no login: o nome de usuário ou o e-mail (sem
 // diferenciar maiúsculas). O nome de usuário vale primeiro: se o texto digitado for o username de uma conta e,
 // ao mesmo tempo, o e-mail de outra, entra a do username.
@@ -84,7 +106,8 @@ func (s *AuthService) findUserForLogin(identifier string) (*domain.User, error) 
 
 	for _, column := range []string{"username", "email"} {
 		var user domain.User
-		err := s.db.Preload("Role").Preload("Role.Permissions").Preload("Permissions").
+		// HideQueryValues: o texto digitado (às vezes a senha, no campo errado) não vai para o log.
+		err := database.HideQueryValues(s.db).Preload("Role").Preload("Role.Permissions").Preload("Permissions").
 			Where("LOWER("+column+") = LOWER(?)", identifier).First(&user).Error
 		if err == nil {
 			return &user, nil
@@ -102,20 +125,23 @@ func (s *AuthService) Login(username, password string) (*LoginResponse, error) {
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			utils.CheckPasswordHash(password, dummyPasswordHash())
-			return nil, ErrInvalidCredentials
+			return nil, &LoginFailure{Reason: LoginFailureUnknownUser, err: ErrInvalidCredentials}
 		}
 		return nil, err
 	}
 	user := *found
+	failure := func(reason string, err error) error {
+		return &LoginFailure{UserID: user.ID, Username: user.Username, Reason: reason, err: err}
+	}
 
 	// Verifica se a senha informada corresponde ao hash armazenado
 	if !utils.CheckPasswordHash(password, user.PasswordHash) {
-		return nil, ErrInvalidCredentials
+		return nil, failure(LoginFailureInvalidPassword, ErrInvalidCredentials)
 	}
 
 	// Só quem acertou a senha fica sabendo que a conta está inativa: para os outros, é só "inválidos"
 	if !user.IsActive {
-		return nil, errors.New("usuário inativo")
+		return nil, failure(LoginFailureInactiveUser, errors.New("usuário inativo"))
 	}
 
 	// Gerar tokens

@@ -1,85 +1,82 @@
-# Tarefa de frontend: telas carregadas sob demanda e ícones dentro do sistema
+# Tarefa de frontend: acessos na tela de Auditoria
 
 - **Sprint:** 2
-- **Situação:** Concluída (rodada 1)
-- **IDs:** CFG-074 (telas) e CFG-078 (ícones)
+- **Situação:** Concluída (rodada 3)
+- **ID:** CFG-072
 - **Escrita em:** 28/12/2026
-- **Área:** só `Frontend/`, mais as regras em `.claude/rules/frontend.md`, `.claude/rules/menu.md` e `GEMINI.md`
-- **Depende de:** nada. Sem mudança de API, banco, permissão ou rota.
+- **Área:** `Frontend/`
+- **Depende de:** `TASK_BACKEND.md`, feita ao mesmo tempo. O contrato está na seção "Contrato" de lá: seguir à risca.
 
 ## Objetivo
 
-O sistema abre baixando só o necessário para a primeira tela, e os ícones do menu não dependem mais de um serviço da internet.
+Mostrar entradas, falhas de entrada e saídas na tela Configurações → Auditoria, com filtro.
 
-## Situação atual
+## Decisões fechadas
 
-- `src/routes/router.tsx` importa as 25 telas de uma vez. O build gera um único JavaScript de 1,7 MB.
-- `@iconify/react` busca os ícones em `api.iconify.design` na hora do uso. É usado em `SidebarMenu.tsx`, `FavoriteLink.tsx` e `ActiveCompanySwitcher.tsx`.
-- O nome do ícone do menu vem do banco (`menu_items.icon`). Todos os do seed e das migrações são da família `ph:` (Phosphor).
-
-## Decisões fechadas: CFG-074
-
-1. Cada página de `src/pages/` vira um arquivo próprio, carregado quando a rota abre. Ficam no pacote inicial só `LoginPage`, os layouts e as proteções de rota.
-2. **Sem permissão, a tela não é baixada:** o `RequirePermission` decide antes.
-3. **Enquanto carrega:** menu, cabeçalho e barra de status continuam na tela; só a área do conteúdo mostra um `Skeleton` do antd. Vale também na primeira abertura e nas telas do `AuthLayout`. Atenção ao `v7_startTransition` do `App.tsx`: com ele, a tela antiga pode ficar parada, sem nenhum sinal, até a nova chegar. O clique precisa ter resposta visível. Em carregamento instantâneo, evitar o skeleton piscando.
-4. **Versão nova publicada com a aba aberta:** o arquivo antigo da tela deixa de existir. A página se recarrega **uma vez**, sozinha, e abre a tela em que o usuário clicou. O servidor responde com o `index.html` no lugar do arquivo que falta (`deploy/Caddyfile`), então a falha pode ser de tipo de conteúdo, não 404.
-5. **Se falhar de novo, ou sem internet:** mensagem "Não foi possível carregar esta tela. Verifique a conexão e tente novamente.", com o botão "Tentar novamente", sem laço de recarga. O menu continua funcionando, e ir para outra tela já carregada tira a mensagem.
-6. Um erro de programação dentro de uma tela **não** pode ser confundido com falha de carregamento nem causar recarga.
-7. Nenhuma biblioteca nova para isto. Sem divisão manual de bibliotecas (`manualChunks`), a menos que o ganho seja medido e explicado no resumo.
-
-## Decisões fechadas: CFG-078
-
-1. Os ícones usados ficam num arquivo do projeto, só com os necessários: os do seed e das migrações de menu e os citados no código. **Não** empacotar a família inteira.
-2. Usar a versão sem rede da biblioteca atual (`@iconify/react/offline`), para que **nenhum** pedido saia para fora, nem com ícone desconhecido.
-3. Um componente único para ícone, usado nos três lugares. Ícone fora da lista ou vazio mostra um ícone neutro da mesma família no menu; nos favoritos, vazio continua com a estrela, como hoje.
-4. Tamanho, cor e alinhamento iguais aos atuais.
-5. Os dados dos ícones vêm do pacote oficial da família (`@iconify-json/ph`), copiados para o arquivo do projeto, com a licença citada em comentário. O pacote não fica como dependência do projeto.
-6. Registrar em `menu.md` que ícone novo no menu precisa entrar nesse arquivo.
-
-## Fica de fora
-
-- Cache no servidor (CFG-075), tempo limite do axios (CFG-077) e tela de administração do menu (CFG-039).
-- Trocar os ícones do antd ou qualquer visual. Mudança de rota, permissão ou `menu_items`.
+1. Etiquetas em "O que foi feito", seguidas da entidade `auth`, que aparece como **Acesso ao sistema**: `LOGIN` = "Entrou" (verde), `LOGIN_FAILED` = "Falha ao entrar" (vermelho), `LOGOUT` = "Saiu" (cinza).
+2. O filtro Ação ganha, depois das opções atuais, "Entrou", "Falha ao entrar" e "Saiu". A entidade "Acesso ao sistema" aparece sozinha no filtro Entidade, pela lista da API.
+3. Motivo da falha em português: `invalid_password` = "Senha incorreta", `inactive_user` = "Usuário inativo", `unknown_user` = "Usuário não encontrado". Valor desconhecido aparece como veio. O motivo aparece na gaveta de detalhes, em uma linha "Motivo", e na lista e no cartão do celular, ao lado da etiqueta, em texto discreto.
+4. Falha sem usuário mostra "—" na coluna Usuário, como hoje.
+5. Na gaveta de um acesso não aparece o aviso de "Sem detalhes do conteúdo": os dados do topo bastam.
+6. Subtítulo da tela: "Quem acessou o sistema e alterou o quê, e quando".
+7. Sem coluna, tela ou componente novo.
 
 ## Critérios de aceite
 
-1. `pnpm build` gera um arquivo por tela, e o JavaScript inicial fica menor. O resumo traz o tamanho antes e depois (total e o baixado até o login).
-2. Todas as rotas atuais continuam iguais: endereço, permissão, título e botão voltar do navegador.
-3. Decisões 3 a 6 do CFG-074 atendidas.
-4. `api.iconify.design` não aparece em `dist/`, e os ícones do menu, dos favoritos e do seletor de empresa continuam iguais.
-5. Todo ícone citado no seed, nas migrações e no código existe no arquivo.
-6. `pnpm build` e `pnpm lint` sem erros e sem avisos novos (hoje são 7 avisos antigos).
-7. Regra registrada em `frontend.md`: tela nova entra no `router.tsx` sob demanda. `GEMINI.md` em dia, abaixo de 24.000 bytes.
+1. Os três eventos aparecem com etiqueta, entidade e motivo, no computador e no celular.
+2. Cada opção nova do filtro manda o valor do contrato, e as antigas não mudam.
+3. Registros antigos e a gaveta deles continuam iguais.
+4. `pnpm lint` sem erros e sem avisos novos (hoje são 7), e `pnpm build` sem erros.
 
 ## Divisão dos testes (para não repetir)
 
-- **Executor:** `pnpm build`, `pnpm lint`, critérios 1, 4 e 5 por busca no `dist/`.
-- **Revisor:** leitura crítica das decisões 3 a 6 do CFG-074 (laço de recarga, navegação durante a carga, erro comum de tela) e critérios 2, 3 e 7. Rodar de novo só o que gerar dúvida.
-- **Usuário:** comportamento no navegador, no PC e no celular. Sem automação de navegador.
+- **Executor:** `pnpm build` e `pnpm lint`.
+- **Revisor:** leitura do código contra o contrato e os critérios. Não repetir build e lint.
+- **Usuário:** o roteiro na tela, no computador e no celular.
 
 ## Andamento
 
 ### Resumo Executor: rodada 1 (28/12/2026)
-- **Feito:** cada tela entra no router por `lazyScreen`, com um `Suspense` próprio (novo a cada tela, por isso o skeleton aparece mesmo com `v7_startTransition`; só após 400 ms, antes disso a área fica em branco). Falha de carregamento (só as mensagens de import dos navegadores; outro erro segue como hoje): se o servidor responde (`HEAD index.html`) e a tela ainda não recarregou (marca em `sessionStorage` por tela, apagada quando ela carrega), recarrega; senão, mensagem com "Tentar novamente", que só recarrega com o servidor respondendo. Ícones: `AppIcon` + `icons-data.ts` (29, com o neutro `ph:circle` e os do histórico do seed), via `@iconify/react/offline`.
-- **Arquivos alterados:** `routes/{router,lazyScreen}.tsx`, `components/common/{AppIcon.tsx,ScreenFallbacks.tsx,icons-data.ts}`, `utils/server-reachable.ts`, `SidebarMenu`, `FavoriteLink`, `ActiveCompanySwitcher`, `frontend.md`, `menu.md`, `GEMINI.md`.
-- **Validação:** `pnpm build` ok; `pnpm lint` 0 erros e os 7 avisos antigos. JS antes: 1 arquivo, 1.690 kB (527 gzip). Depois: 52 arquivos, total 1.714 kB (566 gzip); inicial até o login 1.251 kB (399 gzip). Nenhum `api.iconify.design` no build; os 28 ícones citados em seed, migrações e código estão no arquivo.
-- **Não verificado / avisos:** nada testado em navegador (skeleton, recarga, sem conexão, visual dos ícones). Resta o aviso do Vite de arquivo acima de 500 kB (bibliotecas no pacote inicial; sem `manualChunks`). O `pnpm build` regravou o `dist/`.
+- **Feito:** etiquetas, entidade "Acesso ao sistema", motivo da falha (lista, cartão e gaveta), três opções no filtro Ação, sem o aviso de "Sem detalhes" nos acessos e subtítulo novo. Na gaveta, a linha "Registro" dos acessos mostra "Acesso ao sistema" no lugar de `auth`; os demais registros não mudam.
+- **Arquivos alterados:** `Frontend/src/pages/settings/audit/AuditLogsPage.tsx`, `components/audit/AuditDetailDrawer.tsx`, `types/audit.ts` e `utils/audit.ts` (novo).
+- **Validação:** `pnpm build` sem erros (fica o aviso de pacote acima de 500 kB do Vite); `pnpm lint` com 0 erros e 7 avisos, a mesma contagem de antes.
+- **Não verificado / avisos:** nada visto na tela nem contra o backend. `PROXIMA_VERSAO.md` e `BACKLOG.md` ficam com o Executor de backend, por decisão do PO.
 
-### Resumo Revisor: rodada 1 (28/12/2026): APROVADO
-- **Conferido (leitura do código):** sem laço de recarga (uma por tela; `sessionStorage` com exceção = nenhuma recarga); mensagens de import de Chrome/Edge, Firefox, Safari (inclusive MIME) e de CSS do Vite cobertas; a recarga abre a tela clicada e não ocorre se o usuário já saiu dela, então não descarta formulário; erro de programação não recarrega; `RequirePermission` decide antes do download; no router só mudaram os `element`; nenhum outro arquivo importa páginas; `AppIcon` offline, com os 29 ícones em 256x256; regra em `frontend.md` e `GEMINI.md` com 20.183 bytes. Build e lint não repetidos.
-- **Avisos (não pedem correção):** na primeira abertura de cada tela a área do conteúdo fica em branco por cerca de 300 ms; se uma tela nunca carregar após a recarga automática, a marca dela fica na aba, e uma falha futura mostra a mensagem com "Tentar novamente" em vez de recarregar sozinha; item de menu sem ícone agora mostra o círculo neutro (decisão 3).
-- **Não verificado:** nada em navegador (skeleton, recarga, sem conexão, visual dos ícones).
+### Resumo PO: rodada 1 (28/12/2026): APROVADA SEM REVISOR
+- Mudança pequena: o PO leu o código inteiro contra o contrato e os critérios, sem chamar o Revisor. Sem correções. A linha "Registro" com "Acesso ao sistema" na gaveta foi aceita.
+- Falta liberar para teste junto com o backend.
 
 ### Resumo PO: rodada 1 (28/12/2026): LIBERADA PARA TESTE
-- **Conferido:** resumos, carregamento das telas, recarga e ícone único. Tipos sem erros; lint com 0 erros e os 7 avisos antigos.
-- **Roteiro** (`pnpm dev`, sem mexer no backend):
-  1. Entrar e abrir todas as telas do menu, no PC e no celular; voltar e avançar.
-  2. Abrir cadastro e edição de um cliente, preencher e salvar.
-  3. Rede lenta: o menu continua e o conteúdo mostra o carregamento.
-  4. Sem internet, abrir tela ainda não visitada: mensagem e botão; ir para uma já visitada; voltar a rede e tentar de novo.
-  5. Ícones no menu aberto, recolhido e do celular, nos favoritos e no seletor de empresa.
-  6. Na VM, depois de publicar: aba aberta na versão antiga, clicar em tela ainda não aberta; recarrega uma vez e abre a tela clicada.
+- Mesmo roteiro da `TASK_BACKEND.md`, no computador e no celular.
 
 ### Resumo PO: rodada 1 (28/12/2026): CONCLUÍDA
-- Testada e aprovada pelo usuário em 28/12/2026, no computador e no celular (itens 1 a 5 do roteiro).
-- **Fica para conferir na VM, a partir da segunda publicação com esta mudança:** a recarga única com a aba aberta na versão antiga (item 6).
+- Roteiro testado e aprovado pelo usuário em 28/12/2026.
+
+### Correções do teste: rodada 1 (28/12/2026)
+- **T1.1** `AuditLogsPage.tsx`: no computador, o olhinho de detalhes fica no fim da grid, e é preciso rolar a página até a barra e depois para o lado. Esperado:
+  1. a coluna do olhinho passa a ser a primeira, à esquerda, estreita e fixa (`fixed: "left"`), visível mesmo com a grid rolada;
+  2. a coluna "Rota" sai da grid, porque já está nos detalhes; textos longos de "Campos alterados" são cortados com reticências, com o texto completo ao passar o mouse, para a grid caber sem rolagem lateral em telas comuns de computador (1366 px, com o menu aberto);
+  3. nada muda no cartão do celular nem nas outras listas.
+
+### Resumo Executor: rodada 2 (28/12/2026)
+- **T1.1:** olhinho na primeira coluna, fixa à esquerda; "Rota" fora da grid; "Usuário" e "Campos alterados" com reticências e texto completo ao passar o mouse. A grid passa a ter largura mínima de 900 px ("O que foi feito" ocupa a sobra e pode quebrar linha). Cartão do celular sem mudança. No `ResponsiveTable`, só o skeleton passou a respeitar `fixed` (nenhuma outra lista usa).
+- **Validação:** `pnpm build` sem erros; `pnpm lint` com 0 erros e 7 avisos.
+- **Não verificado / avisos:** nada visto na tela, nos dois temas inclusive (o fundo da coluna fixa é o padrão do antd).
+
+### Resumo PO: rodada 2 (28/12/2026): LIBERADA PARA TESTE
+- T1.1 conferido pelo PO na leitura do código, sem Revisor (mudança pequena, só na grid da Auditoria e no skeleton dela).
+- Roteiro: olhinho à esquerda, grid sem rolagem lateral no computador, texto completo ao passar o mouse, celular igual a antes.
+
+### Correções do teste: rodada 2 (28/12/2026)
+- T1.1 aprovado pelo usuário na tela, com um ajuste:
+- **T2.1** `AuditLogsPage.tsx`: o IP (`192.168.100.105`) quebra em duas linhas. Esperado: qualquer IPv4 (até 15 caracteres) em uma linha só; IPv6 longo cortado com reticências, com o texto completo ao passar o mouse.
+
+### Resumo Executor: rodada 3 (28/12/2026)
+- **T2.1:** coluna "IP" de 130 para 150 px, sem quebra, com reticências e texto completo ao passar o mouse; a diferença sai da sobra de "O que foi feito".
+- **Validação:** `pnpm build` sem erros; `pnpm lint` com 0 erros e 7 avisos. Não visto na tela.
+
+### Resumo PO: rodada 3 (28/12/2026): LIBERADA PARA TESTE
+- T2.1 conferido pelo PO no código (coluna de 150 px, com reticências). Falta o usuário ver o IP em uma linha.
+
+### Resumo PO: rodada 3 (28/12/2026): CONCLUÍDA
+- Grid e IP testados e aprovados pelo usuário em 28/12/2026.

@@ -21,8 +21,9 @@ const (
 	auditUserAgentMax = 255
 )
 
-// auditSkippedPrefixes são os caminhos que não entram na auditoria: a sessão (login, refresh,
-// favoritos...) é ruído e o webhook vem de fora, sem usuário.
+// auditSkippedPrefixes são os caminhos que o LoggerMiddleware não audita: a sessão (refresh,
+// favoritos...) é ruído, e entrada, falha e saída são gravadas pelo próprio api.auth (AuthAuditor);
+// o webhook vem de fora, sem usuário.
 var auditSkippedPrefixes = []string{
 	"/api/auth/",
 	"/api/integrations/webhooks/",
@@ -43,13 +44,16 @@ var auditSkippedPrefixes = []string{
 // O registro é gravado em segundo plano, sem atrasar a resposta; um erro de gravação só aparece no
 // log do servidor. `engine` é o roteador onde o middleware foi registrado (usado no GET do "antes").
 func LoggerMiddleware(db *gorm.DB, engine *gin.Engine) gin.HandlerFunc {
-	return auditMiddleware(engine, func(entry database.SystemLog) {
-		go func() {
-			if err := db.Create(&entry).Error; err != nil {
-				log.Printf("[auditoria] não foi possível gravar %q: %v", entry.Action, err)
-			}
-		}()
-	})
+	return auditMiddleware(engine, func(entry database.SystemLog) { saveInBackground(db, entry) })
+}
+
+// saveInBackground grava o registro sem atrasar a resposta; a falha só vai para o log do servidor.
+func saveInBackground(db *gorm.DB, entry database.SystemLog) {
+	go func() {
+		if err := db.Create(&entry).Error; err != nil {
+			log.Printf("[auditoria] não foi possível gravar %q: %v", entry.Action, err)
+		}
+	}()
 }
 
 func auditMiddleware(engine *gin.Engine, save func(database.SystemLog)) gin.HandlerFunc {
@@ -112,17 +116,8 @@ func buildAuditEntry(c *gin.Context, latency time.Duration, before, after any) *
 		return nil
 	}
 
-	entry := &database.SystemLog{
-		Action:     truncate(c.Request.Method+" "+route, auditActionMax),
-		EntityType: truncate(entityTypeFromRoute(route), auditEntityMax),
-		EntityID:   truncate(c.Param("id"), auditEntityIDMax),
-		IPAddress:  c.ClientIP(),
-		Details: database.JSONB{
-			"status":     c.Writer.Status(),
-			"latency_ms": latency.Milliseconds(),
-			"user_agent": truncate(c.Request.UserAgent(), auditUserAgentMax),
-		},
-	}
+	entry := newAuditEntry(c, c.Request.Method+" "+route, entityTypeFromRoute(route), latency)
+	entry.EntityID = truncate(c.Param("id"), auditEntityIDMax)
 	if userID, ok := c.Get("userID"); ok {
 		if id, ok := userID.(uint); ok {
 			entry.UserID = &id
@@ -136,6 +131,20 @@ func buildAuditEntry(c *gin.Context, latency time.Duration, before, after any) *
 	}
 	addChanges(entry.Details, c.Request.Method, before, after)
 	return entry
+}
+
+// newAuditEntry monta a parte comum de um registro: ação, tipo, IP, status, latência e user agent.
+func newAuditEntry(c *gin.Context, action, entityType string, latency time.Duration) *database.SystemLog {
+	return &database.SystemLog{
+		Action:     truncate(action, auditActionMax),
+		EntityType: truncate(entityType, auditEntityMax),
+		IPAddress:  c.ClientIP(),
+		Details: database.JSONB{
+			"status":     c.Writer.Status(),
+			"latency_ms": latency.Milliseconds(),
+			"user_agent": truncate(c.Request.UserAgent(), auditUserAgentMax),
+		},
+	}
 }
 
 // entityTypeFromRoute devolve o primeiro segmento depois de /api/ ("/api/users/:id" -> "users").

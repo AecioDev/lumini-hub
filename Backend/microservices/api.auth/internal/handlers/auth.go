@@ -8,6 +8,7 @@ import (
 	"lumini-hub/api.auth/internal/domain"
 	"lumini-hub/api.auth/internal/service"
 	"lumini-hub/common/config"
+	"lumini-hub/common/middlewares"
 	"lumini-hub/common/utils"
 
 	"github.com/gin-gonic/gin"
@@ -18,6 +19,7 @@ import (
 type AuthHandler struct {
 	authService *service.AuthService
 	cfg         *config.Config
+	audit       middlewares.AuthAuditor
 }
 
 // NewAuthHandler cria um novo handler de autenticação
@@ -25,6 +27,7 @@ func NewAuthHandler(db *gorm.DB, cfg *config.Config) *AuthHandler {
 	return &AuthHandler{
 		authService: service.NewAuthService(db, cfg),
 		cfg:         cfg,
+		audit:       middlewares.NewAuthAuditor(db),
 	}
 }
 
@@ -53,9 +56,20 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
+	start := time.Now()
 	response, err := h.authService.Login(req.Username, req.Password)
 	if err != nil {
 		utils.ErrorResponse(c, http.StatusUnauthorized, "Falha na autenticação", err.Error())
+		// Só a recusa é auditada; erro interno não.
+		var failure *service.LoginFailure
+		if errors.As(err, &failure) {
+			h.audit(c, middlewares.AuthEvent{
+				Kind:     middlewares.AuthEventLoginFailed,
+				UserID:   failure.UserID,
+				Username: failure.Username,
+				Reason:   failure.Reason,
+			}, time.Since(start))
+		}
 		return
 	}
 
@@ -87,6 +101,11 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	}
 
 	utils.SuccessResponse(c, http.StatusOK, "Login realizado com sucesso", successResponse, nil)
+	h.audit(c, middlewares.AuthEvent{
+		Kind:     middlewares.AuthEventLogin,
+		UserID:   response.User.ID,
+		Username: response.User.Username,
+	}, time.Since(start))
 }
 
 // RefreshToken renova o token de acesso
@@ -149,10 +168,17 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 // @Router       /auth/logout [post]
 // @Security     ApiKeyAuth
 func (h *AuthHandler) Logout(c *gin.Context) {
+	start := time.Now()
 	c.SetCookie("access_token", "", -1, "/", "", h.cfg.App.Env == "production", true)
 	c.SetCookie("refresh_token", "", -1, "/", "", h.cfg.App.Env == "production", true)
 
 	utils.SuccessResponse(c, http.StatusOK, "Logout realizado com sucesso", nil, nil)
+	// userID e username vêm do AuthMiddleware: são os da sessão.
+	h.audit(c, middlewares.AuthEvent{
+		Kind:     middlewares.AuthEventLogout,
+		UserID:   c.GetUint("userID"),
+		Username: c.GetString("username"),
+	}, time.Since(start))
 }
 
 // GetMe retorna informações do usuário logado

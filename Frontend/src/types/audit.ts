@@ -18,6 +18,8 @@ export interface ApiAuditLog {
     after?: Record<string, unknown>;
     before?: Record<string, unknown>;
     truncated?: string[];
+    /** Só na falha de entrada: `invalid_password`, `inactive_user` ou `unknown_user`. */
+    reason?: string;
   };
 }
 
@@ -31,7 +33,7 @@ export interface ApiAuditLogListPaginated {
 export interface AuditLogFilterRequest {
   search?: string;
   entity_type?: string;
-  method?: "POST" | "PUT" | "PATCH" | "DELETE";
+  method?: "POST" | "PUT" | "PATCH" | "DELETE" | "LOGIN" | "LOGIN_FAILED" | "LOGOUT";
   user_id?: number;
   date_from?: string;
   date_to?: string;
