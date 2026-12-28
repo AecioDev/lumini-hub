@@ -342,6 +342,34 @@ definitions:
       pagination:
         $ref: '#/definitions/utils.ApiPagination'
     type: object
+  domain.ApiNotification:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      level:
+        type: string
+      link:
+        type: string
+      message:
+        type: string
+      read_at:
+        type: string
+      title:
+        type: string
+      type:
+        type: string
+    type: object
+  domain.ApiNotificationListPaginated:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/domain.ApiNotification'
+        type: array
+      pagination:
+        $ref: '#/definitions/utils.ApiPagination'
+    type: object
   domain.ApiPermission:
     properties:
       description:
@@ -455,6 +483,11 @@ definitions:
         type: string
       source:
         type: string
+    type: object
+  domain.ApiUnreadCount:
+    properties:
+      count:
+        type: integer
     type: object
   domain.ApiUserDetail:
     properties:
@@ -2818,6 +2851,111 @@ paths:
       summary: Envia o e-mail com os dados de acesso do usuário
       tags:
       - Interno
+  /notifications:
+    get:
+      description: Notificações do usuário logado, da mais nova para a mais antiga
+        (no máximo 100 por página).
+      parameters:
+      - description: Página
+        in: query
+        name: page
+        type: integer
+      - description: Itens por página
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.ApiNotificationListPaginated'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Lista as notificações
+      tags:
+      - Notificações
+  /notifications/{id}/read:
+    put:
+      description: 'Marcar de novo não muda a data. De outro usuário ou inexistente:
+        404.'
+      parameters:
+      - description: ID da notificação
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Marca a notificação como lida
+      tags:
+      - Notificações
+  /notifications/read-all:
+    put:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Marca todas como lidas
+      tags:
+      - Notificações
+  /notifications/unread-count:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.ApiUnreadCount'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Conta as notificações não lidas
+      tags:
+      - Notificações
   /suppliers:
     get:
       consumes:

@@ -1,82 +1,57 @@
-# Tarefa de frontend: acessos na tela de Auditoria
+# Tarefa de frontend: sininho de notificações
 
 - **Sprint:** 2
-- **Situação:** Concluída (rodada 3)
-- **ID:** CFG-072
+- **Situação:** Concluída (rodada 1)
+- **ID:** CFG-087
 - **Escrita em:** 28/12/2026
 - **Área:** `Frontend/`
 - **Depende de:** `TASK_BACKEND.md`, feita ao mesmo tempo. O contrato está na seção "Contrato" de lá: seguir à risca.
 
 ## Objetivo
 
-Mostrar entradas, falhas de entrada e saídas na tela Configurações → Auditoria, com filtro.
+Fazer funcionar o sininho do cabeçalho (`AppHeader.tsx`), que hoje é só enfeite, com um ponto vermelho sempre aceso.
 
 ## Decisões fechadas
 
-1. Etiquetas em "O que foi feito", seguidas da entidade `auth`, que aparece como **Acesso ao sistema**: `LOGIN` = "Entrou" (verde), `LOGIN_FAILED` = "Falha ao entrar" (vermelho), `LOGOUT` = "Saiu" (cinza).
-2. O filtro Ação ganha, depois das opções atuais, "Entrou", "Falha ao entrar" e "Saiu". A entidade "Acesso ao sistema" aparece sozinha no filtro Entidade, pela lista da API.
-3. Motivo da falha em português: `invalid_password` = "Senha incorreta", `inactive_user` = "Usuário inativo", `unknown_user` = "Usuário não encontrado". Valor desconhecido aparece como veio. O motivo aparece na gaveta de detalhes, em uma linha "Motivo", e na lista e no cartão do celular, ao lado da etiqueta, em texto discreto.
-4. Falha sem usuário mostra "—" na coluna Usuário, como hoje.
-5. Na gaveta de um acesso não aparece o aviso de "Sem detalhes do conteúdo": os dados do topo bastam.
-6. Subtítulo da tela: "Quem acessou o sistema e alterou o quê, e quando".
-7. Sem coluna, tela ou componente novo.
+1. **Contador:** número de não lidas sobre o sininho ("99+" acima de 99). Sem não lidas, nenhum ponto.
+2. **Ao clicar:** abre uma lista ligada ao sininho, com cerca de 360 px no computador e a largura da tela, com margem, no celular. Altura limitada, com rolagem interna.
+3. **Cada aviso:** ícone e cor conforme o `level`, título, mensagem completa e tempo ("há 5 minutos", com data e hora ao passar o mouse). Não lida se distingue da lida também sem depender só da cor.
+4. **Clicar no aviso** marca como lido e, se houver `link`, fecha a lista e vai para a tela. Só aceitar `link` que comece com uma única `/`.
+5. **"Marcar todas como lidas"** no topo da lista, visível só quando há não lidas. **"Carregar mais"** no fim, quando houver mais páginas (20 por vez).
+6. Estados de carregando, vazio ("Nenhuma notificação") e erro com "Tentar de novo", dentro da lista. Falha ao buscar o contador é silenciosa.
+7. **Atualização do contador:** ao entrar, ao trocar de tela, ao voltar para a aba e a cada 60 segundos. A consulta periódica para com a aba escondida ou depois de 15 minutos sem mouse, toque ou teclado, e volta na próxima ação: uma tela esquecida aberta não pode manter a sessão viva para sempre.
+8. A lista é buscada de novo a cada abertura.
+9. Sem tela nova, sem item de menu e sem biblioteca nova.
 
 ## Critérios de aceite
 
-1. Os três eventos aparecem com etiqueta, entidade e motivo, no computador e no celular.
-2. Cada opção nova do filtro manda o valor do contrato, e as antigas não mudam.
-3. Registros antigos e a gaveta deles continuam iguais.
-4. `pnpm lint` sem erros e sem avisos novos (hoje são 7), e `pnpm build` sem erros.
+1. Decisões 1 a 8 atendidas, nos temas claro e escuro, no computador e no celular.
+2. Uso pelo teclado: abrir, percorrer, acionar e fechar com Esc. O sininho anuncia a quantidade de não lidas (`aria-label`).
+3. Sair e entrar com outro usuário não mostra avisos nem contador do anterior.
+4. Temporizadores e escutas são desligados ao sair.
+5. `pnpm lint` sem erros e sem avisos novos (hoje são 7), e `pnpm build` sem erros.
 
 ## Divisão dos testes (para não repetir)
 
 - **Executor:** `pnpm build` e `pnpm lint`.
-- **Revisor:** leitura do código contra o contrato e os critérios. Não repetir build e lint.
+- **Revisor:** leitura do código contra as decisões e os critérios, sem repetir build e lint.
 - **Usuário:** o roteiro na tela, no computador e no celular.
 
 ## Andamento
 
 ### Resumo Executor: rodada 1 (28/12/2026)
-- **Feito:** etiquetas, entidade "Acesso ao sistema", motivo da falha (lista, cartão e gaveta), três opções no filtro Ação, sem o aviso de "Sem detalhes" nos acessos e subtítulo novo. Na gaveta, a linha "Registro" dos acessos mostra "Acesso ao sistema" no lugar de `auth`; os demais registros não mudam.
-- **Arquivos alterados:** `Frontend/src/pages/settings/audit/AuditLogsPage.tsx`, `components/audit/AuditDetailDrawer.tsx`, `types/audit.ts` e `utils/audit.ts` (novo).
-- **Validação:** `pnpm build` sem erros (fica o aviso de pacote acima de 500 kB do Vite); `pnpm lint` com 0 erros e 7 avisos, a mesma contagem de antes.
-- **Não verificado / avisos:** nada visto na tela nem contra o backend. `PROXIMA_VERSAO.md` e `BACKLOG.md` ficam com o Executor de backend, por decisão do PO.
+- **Feito:** decisões 1 a 9. Sininho em componente próprio, com `key` no usuário; buscas canceladas ao sair; "Carregar mais" sem repetir itens; leitura atualiza na hora e desfaz (com aviso de erro) se falhar. Esc fecha; Tab além do fim da lista fecha e volta ao sininho.
+- **Arquivos alterados:** em `Frontend/src/`: `components/layout/AppHeader.tsx`; novos `components/notifications/NotificationBell.tsx` e `NotificationItem.tsx`, `hooks/useNotifications.ts`, `services/notifications/notification-service.ts`, `types/notification.ts`.
+- **Validação:** `pnpm build` sem erros; `pnpm lint` com 0 erros e os 7 avisos antigos.
+- **Não verificado / avisos:** nada foi visto na tela nem contra a API (posição no celular, temas, foco e Esc ficam para o teste). `PROXIMA_VERSAO.md` e `BACKLOG.md` não editados (ficam com o Executor de backend).
 
 ### Resumo PO: rodada 1 (28/12/2026): APROVADA SEM REVISOR
-- Mudança pequena: o PO leu o código inteiro contra o contrato e os critérios, sem chamar o Revisor. Sem correções. A linha "Registro" com "Acesso ao sistema" na gaveta foi aceita.
-- Falta liberar para teste junto com o backend.
+- O PO leu o código inteiro contra as decisões e os critérios, sem chamar o Revisor. Sem correções. Conferidos: troca de usuário, temporizadores e escutas desligados ao sair, pausa por inatividade, respostas atrasadas, "Carregar mais" sem repetir, link só interno e nomes da paginação iguais aos do backend.
+- O aviso de erro quando marcar como lida falha foi aceito.
+- Falta ver na tela: posição no celular, temas e teclado. Liberar para teste junto com o backend.
 
 ### Resumo PO: rodada 1 (28/12/2026): LIBERADA PARA TESTE
 - Mesmo roteiro da `TASK_BACKEND.md`, no computador e no celular.
 
 ### Resumo PO: rodada 1 (28/12/2026): CONCLUÍDA
 - Roteiro testado e aprovado pelo usuário em 28/12/2026.
-
-### Correções do teste: rodada 1 (28/12/2026)
-- **T1.1** `AuditLogsPage.tsx`: no computador, o olhinho de detalhes fica no fim da grid, e é preciso rolar a página até a barra e depois para o lado. Esperado:
-  1. a coluna do olhinho passa a ser a primeira, à esquerda, estreita e fixa (`fixed: "left"`), visível mesmo com a grid rolada;
-  2. a coluna "Rota" sai da grid, porque já está nos detalhes; textos longos de "Campos alterados" são cortados com reticências, com o texto completo ao passar o mouse, para a grid caber sem rolagem lateral em telas comuns de computador (1366 px, com o menu aberto);
-  3. nada muda no cartão do celular nem nas outras listas.
-
-### Resumo Executor: rodada 2 (28/12/2026)
-- **T1.1:** olhinho na primeira coluna, fixa à esquerda; "Rota" fora da grid; "Usuário" e "Campos alterados" com reticências e texto completo ao passar o mouse. A grid passa a ter largura mínima de 900 px ("O que foi feito" ocupa a sobra e pode quebrar linha). Cartão do celular sem mudança. No `ResponsiveTable`, só o skeleton passou a respeitar `fixed` (nenhuma outra lista usa).
-- **Validação:** `pnpm build` sem erros; `pnpm lint` com 0 erros e 7 avisos.
-- **Não verificado / avisos:** nada visto na tela, nos dois temas inclusive (o fundo da coluna fixa é o padrão do antd).
-
-### Resumo PO: rodada 2 (28/12/2026): LIBERADA PARA TESTE
-- T1.1 conferido pelo PO na leitura do código, sem Revisor (mudança pequena, só na grid da Auditoria e no skeleton dela).
-- Roteiro: olhinho à esquerda, grid sem rolagem lateral no computador, texto completo ao passar o mouse, celular igual a antes.
-
-### Correções do teste: rodada 2 (28/12/2026)
-- T1.1 aprovado pelo usuário na tela, com um ajuste:
-- **T2.1** `AuditLogsPage.tsx`: o IP (`192.168.100.105`) quebra em duas linhas. Esperado: qualquer IPv4 (até 15 caracteres) em uma linha só; IPv6 longo cortado com reticências, com o texto completo ao passar o mouse.
-
-### Resumo Executor: rodada 3 (28/12/2026)
-- **T2.1:** coluna "IP" de 130 para 150 px, sem quebra, com reticências e texto completo ao passar o mouse; a diferença sai da sobra de "O que foi feito".
-- **Validação:** `pnpm build` sem erros; `pnpm lint` com 0 erros e 7 avisos. Não visto na tela.
-
-### Resumo PO: rodada 3 (28/12/2026): LIBERADA PARA TESTE
-- T2.1 conferido pelo PO no código (coluna de 150 px, com reticências). Falta o usuário ver o IP em uma linha.
-
-### Resumo PO: rodada 3 (28/12/2026): CONCLUÍDA
-- Grid e IP testados e aprovados pelo usuário em 28/12/2026.

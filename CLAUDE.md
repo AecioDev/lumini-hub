@@ -71,6 +71,7 @@ O detalhe de cada área fica em arquivos próprios, que o Claude Code carrega so
 | `banco.md` | Schema do banco, `DB_AUTO_MIGRATE`, versão do banco, migrações SQL, seed, testes com Postgres e parâmetros gerais do sistema |
 | `email.md` | Envio de e-mail, templates, recuperação de senha e convite de usuário |
 | `auditoria.md` | O que é gravado em `system_logs` e como é consultado |
+| `notificacoes.md` | Notificações do sistema (sininho): quem cria, rotas e o que a mensagem não pode levar |
 | `menu.md` | Menu lateral vindo do banco e favoritos |
 | `frontend.md` | Arquitetura do frontend, layout e responsividade, listas e filtros, padrão de CRUD, coluna ID |
 | `integracoes.md` | `api.integrations` (pausado) |

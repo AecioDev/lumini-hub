@@ -31,7 +31,8 @@ func NewUserHandler(db *gorm.DB, cfg *config.Config) *UserHandler {
 
 	return &UserHandler{
 		userService: service.NewUserService(userRepo, roleRepo, permRepo,
-			service.NewPasswordResetService(db, internalmail.NewClient("api.auth", cfg))),
+			service.NewPasswordResetService(db, internalmail.NewClient("api.auth", cfg)),
+			service.NewNotificationService(repository.NewNotificationRepository(db))),
 	}
 }
 
@@ -142,7 +143,7 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 		return
 	}
 
-	user, err := h.userService.CreateUser(req, utils.RoleFromGinContext(c), usernameFromContext(c))
+	user, err := h.userService.CreateUser(req, utils.RoleFromGinContext(c), usernameFromContext(c), c.GetUint("userID"))
 	if err != nil {
 		if validator.IsValidationError(err) {
 			utils.ValidationErrorResponse(c, "Dados inválidos", err)
@@ -180,7 +181,7 @@ func (h *UserHandler) ResendInvite(c *gin.Context) {
 		return
 	}
 
-	err = h.userService.ResendInvite(id, utils.RoleFromGinContext(c), usernameFromContext(c))
+	err = h.userService.ResendInvite(id, utils.RoleFromGinContext(c), usernameFromContext(c), c.GetUint("userID"))
 	switch {
 	case err == nil:
 		utils.SuccessResponse(c, http.StatusOK, "Convite reenviado com sucesso", nil, nil)

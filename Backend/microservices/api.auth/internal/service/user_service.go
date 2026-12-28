@@ -29,6 +29,7 @@ type UserService struct {
 	roleRepo  repository.RoleRepository
 	permRepo  repository.PermissionRepository
 	mailer    UserMailer
+	notifier  Notifier
 	validator *validator.UserValidator
 }
 
@@ -38,12 +39,14 @@ func NewUserService(
 	roleRepo repository.RoleRepository,
 	permRepo repository.PermissionRepository,
 	mailer UserMailer,
+	notifier Notifier,
 ) *UserService {
 	return &UserService{
 		userRepo:  userRepo,
 		roleRepo:  roleRepo,
 		permRepo:  permRepo,
 		mailer:    mailer,
+		notifier:  notifier,
 		validator: validator.NewUserValidator(userRepo, roleRepo, permRepo),
 	}
 }
@@ -170,8 +173,9 @@ func unusablePasswordHash() (string, error) {
 
 // CreateUser cria um novo usuário e sempre manda um e-mail a ele. Com SendInvite ele nasce sem senha utilizável e
 // recebe o link para definir a sua; sem convite, recebe os dados de acesso (usuário e a senha provisória que quem
-// cadastrou digitou). Falha no e-mail não desfaz o cadastro: a resposta traz EmailSent=false e o motivo.
-func (s *UserService) CreateUser(req domain.CreateUserRequest, requesterRole, requesterName string) (*domain.ApiUserCreated, error) {
+// cadastrou digitou). Falha no e-mail não desfaz o cadastro: a resposta traz EmailSent=false e o motivo,
+// e quem cadastrou (requesterID) recebe uma notificação.
+func (s *UserService) CreateUser(req domain.CreateUserRequest, requesterRole, requesterName string, requesterID uint) (*domain.ApiUserCreated, error) {
 	// Validar dados
 	if err := s.validator.ValidateForCreation(req); err != nil {
 		return nil, err
@@ -234,13 +238,16 @@ func (s *UserService) CreateUser(req domain.CreateUserRequest, requesterRole, re
 			// O usuário já existe: o convite fica pendente e pode ser reenviado.
 			log.Printf("Convite de usuário: não foi possível gerar o link do usuário %d: %v", completeUser.ID, err)
 			created.EmailError = "não foi possível gerar o convite"
+			s.notifyEmailFailure(requesterID, *completeUser, created.EmailError)
 		case mailErr != nil:
 			created.EmailError = mailErr.Error()
+			s.notifyEmailFailure(requesterID, *completeUser, safeEmailFailureReason(mailErr.Error(), ""))
 		default:
 			created.EmailSent = true
 		}
 	} else if mailErr := s.mailer.SendWelcome(*completeUser, req.Password, user.MustChangePassword); mailErr != nil {
 		created.EmailError = mailErr.Error()
+		s.notifyEmailFailure(requesterID, *completeUser, safeEmailFailureReason(mailErr.Error(), req.Password))
 	} else {
 		created.EmailSent = true
 	}
@@ -249,7 +256,7 @@ func (s *UserService) CreateUser(req domain.CreateUserRequest, requesterRole, re
 
 // ResendInvite gera um novo link de convite (o anterior deixa de valer) e reenvia o e-mail. Só vale para quem nunca
 // entrou no sistema. Devolve o erro do envio do e-mail, quando houver.
-func (s *UserService) ResendInvite(id uint, requesterRole, requesterName string) error {
+func (s *UserService) ResendInvite(id uint, requesterRole, requesterName string, requesterID uint) error {
 	user, err := s.userRepo.FindByID(id)
 	if err != nil {
 		return err
@@ -271,7 +278,12 @@ func (s *UserService) ResendInvite(id uint, requesterRole, requesterName string)
 
 	mailErr, err := s.mailer.IssueInvite(*user, requesterName)
 	if err != nil {
+		// O erro pode ser do banco: o texto dele não vai para a notificação.
+		s.notifyEmailFailure(requesterID, *user, "não foi possível gerar o convite")
 		return err
+	}
+	if mailErr != nil {
+		s.notifyEmailFailure(requesterID, *user, safeEmailFailureReason(mailErr.Error(), ""))
 	}
 	return mailErr
 }

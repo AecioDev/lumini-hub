@@ -207,6 +207,8 @@ func TestAuditoria_NaoAudita(t *testing.T) {
 		{"login", http.MethodPost, "/api/auth/login", "/api/auth/login", http.StatusOK},
 		{"favoritos", http.MethodPut, "/api/auth/favorites", "/api/auth/favorites", http.StatusOK},
 		{"webhook", http.MethodPost, "/api/integrations/webhooks/loja-integrada", "/api/integrations/webhooks/loja-integrada", http.StatusOK},
+		{"notificação lida", http.MethodPut, "/api/notifications/:id/read", "/api/notifications/1/read", http.StatusOK},
+		{"notificações lidas", http.MethodPut, "/api/notifications/read-all", "/api/notifications/read-all", http.StatusOK},
 	}
 	for _, c := range casos {
 		t.Run(c.nome, func(t *testing.T) {

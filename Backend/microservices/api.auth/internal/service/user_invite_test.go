@@ -18,7 +18,7 @@ import (
 func novoServicoDeUsuario(t *testing.T) (*UserService, *PasswordResetService, *mailerFalso, *gorm.DB, domain.Role) {
 	t.Helper()
 	db := testutil.OpenTestDB(t)
-	if err := db.AutoMigrate(&domain.Permission{}, &domain.Role{}, &domain.User{}, &domain.PasswordResetToken{}); err != nil {
+	if err := db.AutoMigrate(&domain.Permission{}, &domain.Role{}, &domain.User{}, &domain.PasswordResetToken{}, &domain.Notification{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	role := domain.Role{Name: "VENDEDOR"}
@@ -28,9 +28,13 @@ func novoServicoDeUsuario(t *testing.T) (*UserService, *PasswordResetService, *m
 	mailer := &mailerFalso{}
 	reset := NewPasswordResetService(db, mailer)
 	reset.dispatch = func(f func()) { f() }
-	svc := NewUserService(repository.NewUserRepository(db), repository.NewRoleRepository(db), repository.NewPermissionRepository(db), reset)
+	svc := NewUserService(repository.NewUserRepository(db), repository.NewRoleRepository(db), repository.NewPermissionRepository(db), reset,
+		NewNotificationService(repository.NewNotificationRepository(db)))
 	return svc, reset, mailer, db, role
 }
+
+// solicitante é o ID de quem faz o cadastro nos testes (quem recebe a notificação).
+const solicitante uint = 900
 
 func pedidoDeUsuario(role domain.Role) domain.CreateUserRequest {
 	return domain.CreateUserRequest{Username: "novo.usuario", Name: "Novo", Email: "novo@exemplo.com", RoleID: role.ID}
@@ -42,7 +46,7 @@ func TestConvite_UsuarioNasceSemSenhaUtilizavelEOEmailSai(t *testing.T) {
 	req.SendInvite = true
 	req.MustChangePassword = true // sem efeito com convite
 
-	created, err := svc.CreateUser(req, "ADMIN", "admin")
+	created, err := svc.CreateUser(req, "ADMIN", "admin", solicitante)
 	if err != nil {
 		t.Fatalf("criar: %v", err)
 	}
@@ -78,7 +82,7 @@ func TestConvite_AceitarDefineASenhaELimpaATrocaObrigatoria(t *testing.T) {
 	svc, reset, mailer, db, role := novoServicoDeUsuario(t)
 	req := pedidoDeUsuario(role)
 	req.SendInvite = true
-	created, err := svc.CreateUser(req, "ADMIN", "admin")
+	created, err := svc.CreateUser(req, "ADMIN", "admin", solicitante)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,9 +105,9 @@ func TestConvite_FalhaNoEmailNaoDesfazOCadastroEPermiteReenviar(t *testing.T) {
 	svc, _, mailer, db, role := novoServicoDeUsuario(t)
 	req := pedidoDeUsuario(role)
 	req.SendInvite = true
-	mailer.err = errors.New("api.core recusou o envio (HTTP 422): endereço do sistema não configurado")
+	mailer.err = errors.New("o endereço do sistema não está configurado")
 
-	created, err := svc.CreateUser(req, "ADMIN", "admin")
+	created, err := svc.CreateUser(req, "ADMIN", "admin", solicitante)
 	if err != nil {
 		t.Fatalf("o cadastro não pode falhar por causa do e-mail: %v", err)
 	}
@@ -118,7 +122,7 @@ func TestConvite_FalhaNoEmailNaoDesfazOCadastroEPermiteReenviar(t *testing.T) {
 
 	// Reenviar com o e-mail já funcionando: invalida o link anterior e manda o novo.
 	mailer.err = nil
-	if err := svc.ResendInvite(created.ID, "ADMIN", "admin"); err != nil {
+	if err := svc.ResendInvite(created.ID, "ADMIN", "admin", solicitante); err != nil {
 		t.Fatalf("reenviar: %v", err)
 	}
 	if len(mailer.convites) != 1 {
@@ -135,18 +139,18 @@ func TestConvite_ReenvioSoParaQuemNuncaEntrouEEstaAtivo(t *testing.T) {
 	svc, _, _, db, role := novoServicoDeUsuario(t)
 	req := pedidoDeUsuario(role)
 	req.SendInvite = true
-	created, _ := svc.CreateUser(req, "ADMIN", "admin")
+	created, _ := svc.CreateUser(req, "ADMIN", "admin", solicitante)
 
 	db.Model(&domain.User{}).Where("id = ?", created.ID).Update("last_login", time.Now())
-	if err := svc.ResendInvite(created.ID, "ADMIN", "admin"); !errors.Is(err, ErrInviteNotAllowed) {
+	if err := svc.ResendInvite(created.ID, "ADMIN", "admin", solicitante); !errors.Is(err, ErrInviteNotAllowed) {
 		t.Errorf("quem já entrou não recebe convite: %v", err)
 	}
 
 	db.Model(&domain.User{}).Where("id = ?", created.ID).Updates(map[string]any{"last_login": nil, "is_active": false})
-	if err := svc.ResendInvite(created.ID, "ADMIN", "admin"); !errors.Is(err, ErrInviteNotAllowed) {
+	if err := svc.ResendInvite(created.ID, "ADMIN", "admin", solicitante); !errors.Is(err, ErrInviteNotAllowed) {
 		t.Errorf("usuário inativo não recebe convite: %v", err)
 	}
-	if err := svc.ResendInvite(9999, "ADMIN", "admin"); !errors.Is(err, utils.ErrNotFound) {
+	if err := svc.ResendInvite(9999, "ADMIN", "admin", solicitante); !errors.Is(err, utils.ErrNotFound) {
 		t.Errorf("usuário inexistente: %v", err)
 	}
 }
@@ -155,13 +159,13 @@ func TestCadastro_SemConviteExigeSenhaETrocaObrigatoriaValeSoSemConvite(t *testi
 	svc, _, mailer, db, role := novoServicoDeUsuario(t)
 
 	req := pedidoDeUsuario(role)
-	if _, err := svc.CreateUser(req, "ADMIN", "admin"); err == nil {
+	if _, err := svc.CreateUser(req, "ADMIN", "admin", solicitante); err == nil {
 		t.Fatal("sem convite e sem senha deveria falhar")
 	}
 
 	req.Password = "senha-inicial"
 	req.MustChangePassword = true
-	created, err := svc.CreateUser(req, "ADMIN", "admin")
+	created, err := svc.CreateUser(req, "ADMIN", "admin", solicitante)
 	if err != nil {
 		t.Fatalf("criar: %v", err)
 	}
@@ -187,7 +191,7 @@ func TestTrocaDeSenha_OProprioUsuarioDesligaATrocaObrigatoria(t *testing.T) {
 	req := pedidoDeUsuario(role)
 	req.Password = "senha-inicial"
 	req.MustChangePassword = true
-	created, err := svc.CreateUser(req, "ADMIN", "admin")
+	created, err := svc.CreateUser(req, "ADMIN", "admin", solicitante)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +222,7 @@ func TestCadastro_SemConviteEmailDeAcessoCarregaASenhaESeATrocaEObrigatoria(t *t
 	req := pedidoDeUsuario(role)
 	req.Password = "senha-livre-1"
 	req.MustChangePassword = false
-	if _, err := svc.CreateUser(req, "ADMIN", "admin"); err != nil {
+	if _, err := svc.CreateUser(req, "ADMIN", "admin", solicitante); err != nil {
 		t.Fatalf("criar: %v", err)
 	}
 	if len(mailer.acessos) != 1 || mailer.acessos[0].MustChangePassword || mailer.acessos[0].Password != "senha-livre-1" {
@@ -226,9 +230,9 @@ func TestCadastro_SemConviteEmailDeAcessoCarregaASenhaESeATrocaEObrigatoria(t *t
 	}
 
 	// Falha no e-mail: o usuário continua criado e a resposta diz que o e-mail não saiu.
-	mailer.err = errors.New("api.core recusou o envio (HTTP 422): endereço do sistema não configurado")
+	mailer.err = errors.New("o endereço do sistema não está configurado")
 	req2 := domain.CreateUserRequest{Username: "outro.usuario", Name: "Outro", Email: "outro@exemplo.com", RoleID: role.ID, Password: "senha-livre-2"}
-	created, err := svc.CreateUser(req2, "ADMIN", "admin")
+	created, err := svc.CreateUser(req2, "ADMIN", "admin", solicitante)
 	if err != nil {
 		t.Fatalf("a falha do e-mail não pode impedir o cadastro: %v", err)
 	}

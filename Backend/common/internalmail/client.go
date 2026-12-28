@@ -7,8 +7,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"time"
 
@@ -56,6 +56,19 @@ type PasswordResetRequest struct {
 	CompanyID      *uint  `json:"company_id"`
 	ExpiresMinutes int    `json:"expires_minutes"`
 }
+
+// unavailableReason é o que o usuário lê quando não dá para falar com o serviço de e-mail.
+const unavailableReason = "o serviço de e-mail está indisponível no momento"
+
+// SendError é a falha de um envio: Error() traz só o motivo, para o usuário (sem nome de serviço, endereço interno
+// nem código HTTP). O detalhe técnico vai para o log do servidor, gravado aqui pelo cliente.
+type SendError struct {
+	Reason string
+	Cause  error // erro de rede, quando houver
+}
+
+func (e *SendError) Error() string { return e.Reason }
+func (e *SendError) Unwrap() error { return e.Cause }
 
 // Client é o Sender de verdade, por HTTP.
 type Client struct {
@@ -110,7 +123,8 @@ func (c *Client) post(ctx context.Context, path string, payload any) error {
 
 	resp, err := c.http.Do(httpReq)
 	if err != nil {
-		return fmt.Errorf("api.core indisponível: %w", err)
+		log.Printf("[e-mail] %s: api.core indisponível: %v", path, err)
+		return &SendError{Reason: unavailableReason, Cause: err}
 	}
 	defer resp.Body.Close()
 
@@ -121,9 +135,21 @@ func (c *Client) post(ctx context.Context, path string, payload any) error {
 	var apiResp utils.Response
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	_ = json.Unmarshal(raw, &apiResp)
-	detail := apiResp.Message
-	if apiResp.Error != "" {
-		detail += ": " + apiResp.Error
+	log.Printf("[e-mail] %s: api.core recusou o envio (HTTP %d): %s: %s", path, resp.StatusCode, apiResp.Message, apiResp.Error)
+	return &SendError{Reason: failureReason(resp.StatusCode, apiResp)}
+}
+
+// failureReason escolhe o texto para o usuário: o motivo (error) e, sem ele, a message da resposta. Credencial de
+// serviço recusada, rota ausente ou resposta sem texto são problema nosso: para o usuário, serviço indisponível.
+func failureReason(status int, resp utils.Response) string {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
+		return unavailableReason
 	}
-	return fmt.Errorf("api.core recusou o envio (HTTP %d): %s", resp.StatusCode, detail)
+	for _, reason := range []string{resp.Error, resp.Message} {
+		if reason != "" {
+			return reason
+		}
+	}
+	return unavailableReason
 }

@@ -21,6 +21,7 @@ func SetupRoutes(router *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 	permHandler := handlers.NewPermissionHandler(db)
 	menuItemHandler := handlers.NewMenuItemHandler(db)
 	auditHandler := handlers.NewAuditLogHandler(db)
+	notificationHandler := handlers.NewNotificationHandler(db)
 
 	// Rotas de Autenticação
 	auth := router.Group("/auth")
@@ -43,6 +44,16 @@ func SetupRoutes(router *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 			protected.PUT("/active-company", authHandler.SetActiveCompany)
 			protected.PUT("/favorites", authHandler.SetMenuFavorites)
 		}
+	}
+
+	// Notificações do próprio usuário: basta a sessão, sem permissão específica
+	notifications := router.Group("/notifications")
+	notifications.Use(middlewares.AuthMiddleware(cfg))
+	{
+		notifications.GET("", notificationHandler.GetNotifications)
+		notifications.GET("/unread-count", notificationHandler.GetUnreadCount)
+		notifications.PUT("/:id/read", notificationHandler.MarkNotificationRead)
+		notifications.PUT("/read-all", notificationHandler.MarkAllNotificationsRead)
 	}
 
 	// Rotas de Usuários (todas protegidas)

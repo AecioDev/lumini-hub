@@ -15,9 +15,10 @@
 | CFG-072 | Registro de login, falha de login e saída na Auditoria | Não tem | Concluído | Concluído | Testado em 28/12/2026; IP a conferir na VM |
 | CFG-073 | Teto de 100 registros por página | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
 | CFG-076 | Limite de conexões com o banco | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
-| CFG-087 | Notificações do sistema (sininho), antes do CFG-077 | Não tem | A fazer | A fazer | Pendente |
+| CFG-087 | Notificações do sistema (sininho), antes do CFG-077 | Não tem | Concluído | Concluído | Testado em 28/12/2026, no computador e no celular |
 | CFG-077 | Tempo limite das chamadas e do envio de e-mail | Não tem | A fazer | A fazer | Pendente |
 | CFG-086 | Log do servidor sem dados da conta no login | Não tem | A fazer | Não tem | Pendente |
+| CFG-088 | Corrigir ou excluir um usuário que nunca entrou | Não tem | A fazer | A fazer | Pendente |
 | CFG-074 | Carregar cada tela só quando aberta | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular. A recarga após publicar será conferida na VM |
 | CFG-078 | Ícones do menu dentro do sistema | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular |
 | CFG-075 | Cache dos arquivos no navegador | A fazer | Não tem | Não tem | Pendente |

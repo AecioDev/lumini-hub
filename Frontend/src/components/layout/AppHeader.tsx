@@ -1,12 +1,12 @@
 import {
-  BellOutlined,
   LogoutOutlined,
   MenuOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Avatar, Badge, Button, Dropdown, Layout, theme, type MenuProps } from "antd";
+import { Avatar, Button, Dropdown, Layout, theme, type MenuProps } from "antd";
 import { HeaderFavorites } from "@/components/layout/HeaderFavorites";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { TOP_BAR_HEIGHT } from "@/components/layout/layout-constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { getAvatarGradient, getInitials } from "@/utils/avatar";
@@ -58,9 +58,8 @@ export function AppHeader({ onToggleMenu }: AppHeaderProps) {
 
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <ThemeToggle />
-        <Badge dot offset={[-2, 2]}>
-          <Button shape="circle" icon={<BellOutlined />} aria-label="Notificações" />
-        </Badge>
+        {/* key: ao trocar de usuário, o contador e a lista recomeçam do zero. */}
+        <NotificationBell key={user?.id} />
         <Dropdown menu={{ items: userMenuItems }} trigger={["click"]}>
           {/* Um <button> de verdade (e não só o Avatar): recebe foco pelo teclado e abre com Enter. */}
           <button

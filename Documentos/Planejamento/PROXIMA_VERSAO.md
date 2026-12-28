@@ -8,11 +8,15 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Mudanças que afetam o banco ou a configuração do servidor
 
+- **CFG-087** (backend e frontend, testado em 28/12/2026): **esta versão tem mudança de banco**: tabela nova `notifications` (a versão do banco sobe no release). Criada sozinha no boot com `DB_AUTO_MIGRATE` ligado; sem configuração nova.
+
 - **CFG-071** (deploy, implementado, aguardando teste): backup diário do banco, sem mudança de banco. Serviço novo `backup` no `docker-compose.prod.yml`: cópia às 3h de Brasília, criptografada, guardada na VM e num destino externo (7 mais recentes em cada um), com aviso por serviço externo quando falhar. Para ligar: `BACKUP_AGE_PUBLIC_KEY`, `BACKUP_REMOTE`, `BACKUP_PING_URL` (e, se quiser mudar o horário ou o fuso, `BACKUP_TIME` e `BACKUP_TZ`) no `deploy/.env`, mais o arquivo `deploy/backup-config/rclone.conf`. Sem isso o sistema sobe normalmente, sem backup. Passo a passo em "Backup e restauração" no `deploy/README.md`.
 
 - **CFG-076** (backend, testado em 28/12/2026): limite de conexões com o banco, por serviço, sem mudança de banco. Variáveis opcionais `DB_MAX_OPEN_CONNS` (20), `DB_MAX_IDLE_CONNS` (5), `DB_CONN_MAX_LIFETIME_MIN` (30) e `DB_CONN_MAX_IDLE_MIN` (5), repassadas no `docker-compose.prod.yml`; nenhum `.env` precisa mudar.
 
 ## Novidades e melhorias
+
+- **CFG-087** (backend e frontend, testado em 28/12/2026): o sininho do cabeçalho mostra as notificações do usuário, com a contagem de não lidas; quem cadastra um usuário (ou reenvia o convite) é avisado quando o e-mail não sai.
 
 - **CFG-072** (backend e frontend, testado em 28/12/2026; conferir na VM se o IP gravado é o de quem acessou): a tela de Auditoria passa a mostrar as entradas, as tentativas de entrada que falharam (com o motivo) e as saídas, com data, hora e IP, e permite filtrar por elas. Sem mudança de banco nem de configuração.
 

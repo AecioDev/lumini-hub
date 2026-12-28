@@ -23,15 +23,16 @@ const (
 
 // auditSkippedPrefixes são os caminhos que o LoggerMiddleware não audita: a sessão (refresh,
 // favoritos...) é ruído, e entrada, falha e saída são gravadas pelo próprio api.auth (AuthAuditor);
-// o webhook vem de fora, sem usuário.
+// o webhook vem de fora, sem usuário; e marcar um aviso como lido não é alteração de cadastro.
 var auditSkippedPrefixes = []string{
 	"/api/auth/",
 	"/api/integrations/webhooks/",
+	"/api/notifications/",
 }
 
 // LoggerMiddleware registra na tabela system_logs as requisições que alteram dados (POST, PUT,
 // PATCH, DELETE) e terminaram com sucesso (status abaixo de 400). Leituras (GET), buscas
-// (POST .../filter) e a sessão não são registradas.
+// (POST .../filter), a sessão e as notificações não são registradas.
 //
 // Além de quem fez o quê, guarda em details o que mudou: o objeto criado (after), o excluído
 // (before) ou, numa alteração, só os campos que mudaram com o valor de antes e de depois
