@@ -12,7 +12,8 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Novidades e melhorias
 
-(nenhuma)
+- **CFG-074** (frontend, testado em 28/12/2026): o sistema abre mais rápido, baixando cada tela só quando ela é aberta; se uma versão nova for publicada com a aba aberta, a página se atualiza sozinha, e sem conexão aparece um aviso com "Tentar novamente".
+- **CFG-078** (frontend, testado em 28/12/2026): os ícones do menu passaram a vir junto com o sistema, sem depender de um serviço da internet.
 
 ## Correções
 

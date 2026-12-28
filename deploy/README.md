@@ -58,7 +58,11 @@ as cópias:
 
 ### Ligar pela primeira vez
 
-No PC (Windows, PowerShell, com o Docker aberto), a partir da raiz do repositório:
+As cópias vão para o **Cloudflare R2**. Siga na ordem. Os passos 1 a 7 são no PC (Windows, PowerShell, com o
+Docker aberto) e os passos 8 a 10 na VM (bash). Os comandos rodam na **raiz do repositório**, e não dentro de
+`Backend` ou de outra pasta.
+
+**No PC:**
 
 1. Compile a imagem e gere o par de chaves:
    ```powershell
@@ -66,40 +70,65 @@ No PC (Windows, PowerShell, com o Docker aberto), a partir da raiz do repositór
    mkdir C:\lumini-backup
    docker run --rm --network none -v "C:\lumini-backup:/dados" lumini-backup gerar-chave
    ```
-   A chave **pública** aparece na tela (é longa, com cerca de 2.000 caracteres: copie inteira, numa linha só); a **privada** fica em
-   `C:\lumini-backup\lumini-backup-chave-privada.txt`. Guarde a privada agora, como explicado acima.
-2. Crie um aplicativo no Dropbox (App Console, **Create app**), com acesso **App folder**, que só enxerga a
-   própria pasta. Em **Permissions**, marque `account_info.read`, `files.metadata.write`,
-   `files.content.write`, `files.content.read` e `sharing.write` e confirme em **Submit**. Em **Settings**,
-   acrescente `http://localhost:53682/` em **Redirect URIs** e copie a **App key** e a **App secret**.
-3. Autorize o acesso com o rclone (`winget install Rclone.Rclone`):
+   A chave **privada** fica em `C:\lumini-backup\lumini-backup-chave-privada.txt`: guarde-a agora, como explicado
+   acima. A **pública** aparece na tela; não precisa copiar, ela vai por arquivo no passo 7.
+2. No painel da Cloudflare, em R2, crie um **bucket** privado, classe **Standard**. Use **um bucket por VM**:
+   duas VMs no mesmo lugar apagariam as cópias uma da outra.
+3. Crie o **token** de acesso: na página principal do R2, em **API Tokens**, **Manage** (e **não** na página
+   geral de tokens da conta). Permissão **Object Read & Write**, limitado a esse bucket, sem expiração. Copie a
+   Access Key ID, a Secret Access Key e o endereço (endpoint). O segredo **aparece uma vez só**.
+4. Crie o `rclone.conf` (não precisa instalar o rclone). Troque os três valores em maiúsculas; o `endpoint`
+   leva `https://` e **não** leva o nome do bucket:
    ```powershell
-   rclone --config C:\lumini-backup\rclone.conf config
+   Set-Content -Encoding ascii C:\lumini-backup\rclone.conf -Value '[r2]',
+     'type = s3',
+     'provider = Cloudflare',
+     'access_key_id = SUA_ACCESS_KEY_ID',
+     'secret_access_key = SUA_SECRET_ACCESS_KEY',
+     'endpoint = https://ID_DA_CONTA.r2.cloudflarestorage.com',
+     'region = auto',
+     'acl = private',
+     'no_check_bucket = true'
    ```
-   Escolha **n** (novo), nome `dropbox`, tipo `dropbox`, `client_id` = App key, `client_secret` = App secret,
-   e aceite o padrão no resto. O navegador abre para você autorizar. O `rclone.conf` é uma credencial.
-4. Crie o aviso num serviço como o Healthchecks.io: agendamento `0 3 * * *`, fuso `America/Sao_Paulo`,
-   tolerância de 1 hora. Copie o endereço de ping. O sistema chama esse endereço quando a cópia termina bem
-   e o mesmo endereço com `/fail` quando falha; se nada chegar, o serviço manda o e-mail.
+   Esse arquivo é uma credencial.
+5. Teste o acesso antes de ir para a VM (troque `BUCKET` pelo nome do bucket). Deve terminar com `ACESSO OK`:
+   ```powershell
+   docker run --rm --entrypoint sh -v "C:\lumini-backup:/config" lumini-backup -c 'echo teste | rclone rcat r2:BUCKET/teste.txt && rclone lsf r2:BUCKET && rclone deletefile r2:BUCKET/teste.txt && echo ACESSO OK'
+   ```
+6. Crie o aviso num serviço como o Healthchecks.io: agendamento `0 3 * * *`, tolerância de 1 hora e fuso
+   `America/Sao_Paulo`. O fuso do aviso tem de ser **o mesmo do `BACKUP_TZ`** da VM; se forem diferentes,
+   chega um alarme falso todo dia. Copie o endereço de ping. O sistema chama esse endereço quando a cópia
+   termina bem e o mesmo endereço com `/fail` quando falha; se nada chegar, o serviço manda o e-mail.
+7. Envie para a VM o `rclone.conf` e a chave pública (troque o caminho da chave SSH e o servidor):
+   ```powershell
+   docker run --rm --network none --entrypoint age-keygen -v "C:\lumini-backup:/dados" lumini-backup -y /dados/lumini-backup-chave-privada.txt | Set-Content -Encoding ascii C:\lumini-backup\chave-publica.txt
+   scp -i C:\caminho\da\chave-ssh C:\lumini-backup\rclone.conf C:\lumini-backup\chave-publica.txt usuario@servidor:
+   ```
 
-Na VM, a partir da raiz do repositório:
+**Na VM:**
 
-5. Copie o `rclone.conf` para a sua pasta na VM (por `scp`) e instale-o. O dono 70 é o usuário do container:
+8. Instale o `rclone.conf` (o dono 70 é o usuário do container) e grave a chave pública no `deploy/.env`:
    ```bash
    sudo install -d -o 70 -g 70 deploy/backup-config
    sudo install -o 70 -g 70 -m 600 ~/rclone.conf deploy/backup-config/rclone.conf
-   rm ~/rclone.conf
+   printf '\nBACKUP_AGE_PUBLIC_KEY=%s\n' "$(tr -d '\r\n' < ~/chave-publica.txt)" >> deploy/.env
+   rm ~/rclone.conf ~/chave-publica.txt
    ```
-6. Preencha no `deploy/.env` as variáveis `BACKUP_*` do `deploy/.env.example`. Exemplo de destino:
-   `BACKUP_REMOTE=dropbox:homologacao`. Use **uma pasta por VM**: duas VMs na mesma pasta apagariam as
-   cópias uma da outra.
-7. Suba o serviço, faça a primeira cópia e confira:
+9. Preencha no `deploy/.env` as outras variáveis `BACKUP_*` do `deploy/.env.example`. O destino é
+   `BACKUP_REMOTE=r2:nome-do-bucket`. Para conferir sem mostrar os valores inteiros:
    ```bash
-   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build backup
-   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec backup lumini-backup agora
+   grep '^BACKUP_' deploy/.env | cut -c1-36
    ```
-   A última linha deve ser `Sinal de sucesso enviado`. Confira também o arquivo no Dropbox e o sinal no
-   serviço de aviso, e depois **teste a restauração** (abaixo).
+10. Ligue só o serviço de backup (os outros não são tocados), faça a primeira cópia e confira:
+    ```bash
+    docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build --no-deps backup
+    docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec backup lumini-backup agora
+    ```
+    A última linha deve ser `Sinal de sucesso enviado`. Confira também o arquivo no R2 e o sinal no serviço de
+    aviso, e depois **teste a restauração** (abaixo).
+
+**Produção:** use a conta da Cloudflare da empresa, com bucket, token e par de chaves **novos**, nunca os de
+teste.
 
 ### No dia a dia
 
@@ -111,10 +140,11 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs --t
 
 ### Testar a restauração (no PC)
 
-A chave privada não vai para a VM. Baixe uma cópia do Dropbox para `C:\lumini-backup`, onde está a chave, e
-rode no PowerShell (compile a imagem antes, como no passo 1, se ela não existir):
+A chave privada não vai para a VM. Baixe as cópias do R2 para `C:\lumini-backup`, onde está a chave (troque
+`BUCKET`), e teste, no PowerShell (compile a imagem antes, como no passo 1, se ela não existir):
 
 ```powershell
+docker run --rm --entrypoint rclone -v "C:\lumini-backup:/config" lumini-backup copy r2:BUCKET /config --include "lumini_*.dump.age"
 docker run --rm --network none -v "C:\lumini-backup:/dados" lumini-backup testar-restauracao
 ```
 
@@ -136,7 +166,10 @@ precisa ser da mesma versão da cópia ou mais novo.
    O arquivo `.dump` **não tem criptografia**: ele é apagado no passo 6.
 2. **VM nova:** instale como em "Primeiro acesso", com a **mesma `CERTIFICATE_ENCRYPTION_KEY`** de antes no
    `deploy/.env`, mas suba só o banco (`up -d postgres`). **Mesma VM:** se o banco atual ainda abre, guarde
-   antes uma cópia dele (`lumini-backup agora`).
+   antes uma cópia dele:
+   ```bash
+   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec backup lumini-backup agora
+   ```
 3. Na VM, restaure num banco novo e confira a versão:
    ```bash
    dc() { docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env "$@"; }

@@ -1,7 +1,7 @@
 # Tarefa de deploy: backup diário do banco da VM
 
 - **Sprint:** 2
-- **Situação:** Aguardando teste do usuário (rodada 1)
+- **Situação:** Aguardando teste do usuário (rodada 2)
 - **ID:** CFG-071
 - **Escrita em:** 27/12/2026
 - **Área:** `deploy/`. Exceção desta tarefa: ela usa este arquivo e o Executor e o Revisor de backend, mas altera **só** `deploy/` (e o `.gitignore`, se preciso). Nada em `Backend/` nem em `Frontend/`.
@@ -105,3 +105,32 @@ O banco da VM ganha uma cópia automática por dia, criptografada e guardada for
   5. Falha: parar o serviço `backup` e, passado o horário e a tolerância, receber o e-mail. Ligar de novo.
   6. No dia seguinte: cópia das 3h feita sozinha.
   7. O sistema continua funcionando normalmente.
+
+### Resumo PO: rodada 1 (28/12/2026): DECISÃO DURANTE O TESTE
+- **Destino das cópias:** Cloudflare R2, no lugar do Dropbox, que era só um exemplo. Bucket próprio e privado, com chave de acesso limitada a ele. Nos testes, conta pessoal do usuário; em produção, conta da empresa, com bucket e chaves novos.
+- **O programa não muda.** O README precisa trocar os passos do Dropbox pelos do R2: vira correção para o Executor depois que o passo a passo for validado com o usuário, para ser escrito uma vez só.
+
+### Resumo PO: rodada 1 (28/12/2026): CORREÇÕES DO TESTE
+- **Testado pelo usuário na VM, com o R2:** primeira cópia, sinal de sucesso, listagem e restauração no PC (versão 6 e contagens). **Faltam:** a cópia automática das 3h e o aviso de falha.
+- **T1.1** `deploy/README.md`, "Ligar pela primeira vez": trocar o Dropbox pelo Cloudflare R2, com os passos abaixo, que funcionaram. Só documentação: scripts, compose e variáveis não mudam. Tirar as demais menções ao Dropbox no README, trocando por "destino externo" ou "R2".
+  - **Pasta:** avisar que os comandos do PC rodam na raiz do repositório (o usuário errou aí, estava em `Backend`).
+  - **Bucket:** criar no R2, privado, classe Standard, um por VM (`BACKUP_REMOTE=r2:nome-do-bucket`).
+  - **Token:** na página principal do R2, em "API Tokens", "Manage", e **não** na página geral de tokens da conta. Permissão "Object Read & Write", limitado ao bucket, sem expiração. O segredo aparece uma vez só.
+  - **`rclone.conf`:** criado à mão em `C:\lumini-backup`, sem instalar o rclone: seção `[r2]`, com `type = s3`, `provider = Cloudflare`, `access_key_id`, `secret_access_key`, `endpoint` (com `https://` e sem o nome do bucket), `region = auto`, `acl = private` e `no_check_bucket = true`. Gravar em ASCII (`Set-Content -Encoding ascii`).
+  - **Testar do PC antes da VM:** `docker run --rm --entrypoint sh -v "C:\lumini-backup:/config" lumini-backup -c 'echo teste | rclone rcat r2:BUCKET/teste.txt && rclone lsf r2:BUCKET && rclone deletefile r2:BUCKET/teste.txt && echo ACESSO OK'`.
+  - **Aviso:** o fuso no serviço tem de ser o mesmo do `BACKUP_TZ`; com fuso diferente, há alarme falso todo dia.
+  - **`scp`:** mostrar o comando do `rclone.conf`, com caminho de chave e servidor fictícios.
+  - **Chave pública:** enviar por arquivo, sem copiar 2.000 caracteres. No PC: `docker run --rm --network none --entrypoint age-keygen -v "C:\lumini-backup:/dados" lumini-backup -y /dados/lumini-backup-chave-privada.txt | Set-Content -Encoding ascii C:\lumini-backup\chave-publica.txt`, e `scp`. Na VM: `printf '\nBACKUP_AGE_PUBLIC_KEY=%s\n' "$(tr -d '\r\n' < ~/chave-publica.txt)" >> deploy/.env`.
+  - **Conferir sem mostrar segredo:** `grep '^BACKUP_' deploy/.env | cut -c1-36`.
+  - **Ligar:** `up -d --build --no-deps backup`, para não tocar nos outros serviços.
+  - **Baixar a cópia no PC:** `docker run --rm --entrypoint rclone -v "C:\lumini-backup:/config" lumini-backup copy r2:BUCKET /config --include "lumini_*.dump.age"`.
+  - **Restaurar de verdade, passo 2:** escrever o comando completo de `lumini-backup agora`.
+  - **Produção:** conta da empresa, com bucket, token e par de chaves novos, nunca os de teste.
+
+### Resumo Executor: rodada 2 (28/12/2026)
+- **T1.1 feito**, só em `deploy/README.md`: "Ligar pela primeira vez" reescrita para o Cloudflare R2, em 10 passos (PC: 1 a 7; VM: 8 a 10); na restauração, comando para baixar a cópia do R2 e `lumini-backup agora` completo.
+- **Conferido por busca:** sem Dropbox nem `winget` no README; comandos compatíveis com o compose. Testes e Docker não rodados; o texto final não foi executado.
+
+### Resumo PO: rodada 2 (28/12/2026): LIBERADA PARA TESTE
+- **T1.1 conferido pelo PO, sem passar pelo Revisor:** só mudou o README, com comandos já validados pelo usuário na VM.
+- **Falta testar:** o aviso de falha (e-mail) e a cópia automática das 3h.
