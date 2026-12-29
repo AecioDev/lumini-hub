@@ -1,10 +1,10 @@
 # Sprint 2
 
-- **Situação:** Fechada em 29/12/2026, aguardando o release
+- **Situação:** Publicada na versão 2026.7.8.0
 - **Objetivo:** robustez, desempenho e proteção dos dados antes dos próximos módulos
 - **Início:** 27/12/2026 (aprovada pelo usuário)
 - **Data prevista do corte:** sem data, o corte é por escopo
-- **Versão:** definida no release
+- **Versão:** `2026.7.8.0` (versão do banco 7). Sprint fechada em 29/12/2026
 
 ## Itens, na ordem sugerida
 
