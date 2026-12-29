@@ -20,6 +20,7 @@ import { roleService } from "@/services/roles/role-service";
 import { permissionService } from "@/services/permissions/permission-service";
 import { userService } from "@/services/users/user-service";
 import { companyService } from "@/services/companies/company-service";
+import { useAuth } from "@/contexts/AuthContext";
 import { useFeedback } from "@/hooks/useFeedback";
 import { getApiErrorMessage, getApiFieldErrors, isForbiddenError } from "@/utils/api-error";
 import type { ApiRole } from "@/types/role";
@@ -35,6 +36,7 @@ import type { ApiCompany } from "@/types/company";
 const MASTER_OPTION_VALUE = 0;
 
 const DADOS_FIELDS: (keyof UpdateUserFormValues)[] = [
+  "username",
   "name",
   "email",
   "phone",
@@ -45,6 +47,7 @@ const DADOS_FIELDS: (keyof UpdateUserFormValues)[] = [
 export function EditUserForm({ userId }: { userId: number }) {
   const navigate = useNavigate();
   const feedback = useFeedback();
+  const { hasPermission } = useAuth();
 
   const [roles, setRoles] = useState<ApiRole[]>([]);
   const [permissionsByModule, setPermissionsByModule] = useState<
@@ -53,7 +56,9 @@ export function EditUserForm({ userId }: { userId: number }) {
   const [companies, setCompanies] = useState<ApiCompany[]>([]);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
+  // Nome de usuário gravado, para saber se mudou.
   const [username, setUsername] = useState("");
+  const [neverLoggedIn, setNeverLoggedIn] = useState(false);
 
   // Perfil atribuído ao usuário (campo "Perfil" na aba Dados do Usuário).
   const [roleId, setRoleId] = useState<number | null>(null);
@@ -98,6 +103,8 @@ export function EditUserForm({ userId }: { userId: number }) {
         if (cancelled) return;
 
         setUsername(user.username);
+        setNeverLoggedIn(user.pending_invite ?? false);
+        setValue("username", user.pending_invite ? user.username : undefined);
         setValue("name", user.name);
         setValue("email", user.email ?? "");
         setValue("phone", user.phone ?? "");
@@ -206,11 +213,18 @@ export function EditUserForm({ userId }: { userId: number }) {
   const onSubmit = async (values: UpdateUserFormValues) => {
     setSubmitting(true);
     try {
-      await userService.update(userId, values);
+      const { username: typedUsername, ...data } = values;
+      const renamed = typedUsername !== undefined && typedUsername !== username;
+      await userService.update(userId, renamed ? { ...data, username: typedUsername } : data);
       await userService.updatePermissions(userId, {
         permission_ids: [...selectedPermissionIds],
       });
-      feedback.success("Usuário atualizado com sucesso.");
+      const canResendInvite = hasPermission("users.create") && values.is_active;
+      feedback.success(
+        renamed && canResendInvite
+          ? 'Usuário atualizado com sucesso. O e-mail já enviado mostra o nome de usuário antigo: use "Reenviar convite" para mandar um novo.'
+          : "Usuário atualizado com sucesso."
+      );
       navigate("/settings/users");
     } catch (error) {
       // Erro de um campo (ex.: e-mail já em uso): marca o campo e leva à aba onde ele está.
@@ -263,8 +277,23 @@ export function EditUserForm({ userId }: { userId: number }) {
               <Card>
                 <Row gutter={16}>
                   <Col xs={24} sm={12}>
-                    <FormField label="Usuário" stacked>
-                      <Input value={username} disabled />
+                    <FormField label="Usuário" error={errors.username} stacked>
+                      {neverLoggedIn ? (
+                        <Controller
+                          name="username"
+                          control={control}
+                          render={({ field }) => (
+                            <Input {...field} placeholder="ex: carla.souza" />
+                          )}
+                        />
+                      ) : (
+                        <>
+                          <Input value={username} disabled />
+                          <div style={{ fontSize: 12, opacity: 0.6 }}>
+                            Não pode mudar depois do primeiro acesso
+                          </div>
+                        </>
+                      )}
                     </FormField>
                   </Col>
                   <Col xs={24} sm={12}>

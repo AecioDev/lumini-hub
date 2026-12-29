@@ -121,6 +121,13 @@ func prepareDatabase(db *gorm.DB, cfg *config.Config) error {
 		return nil
 	}
 
+	// Restrições UNIQUE antigas com o nome padrão do Postgres: o AutoMigrate, que roda antes da migração 0006, só sabe
+	// remover as uni_users_* e pararia o boot.
+	if err := db.Exec("ALTER TABLE IF EXISTS users DROP CONSTRAINT IF EXISTS users_username_key, " +
+		"DROP CONSTRAINT IF EXISTS users_email_key").Error; err != nil {
+		return fmt.Errorf("removendo restrições antigas de users: %w", err)
+	}
+
 	if err := db.AutoMigrate(
 		&domain.Permission{},
 		&domain.Role{},

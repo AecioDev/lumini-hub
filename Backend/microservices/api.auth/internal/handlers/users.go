@@ -196,7 +196,7 @@ func (h *UserHandler) ResendInvite(c *gin.Context) {
 
 // UpdateUser atualiza um usuário existente
 // @Summary      Atualiza usuário
-// @Description  Altera os dados cadastrais e o perfil de um usuário existente
+// @Description  Altera os dados cadastrais e o perfil de um usuário existente. O nome de usuário (opcional) só muda enquanto o usuário não fez o primeiro login
 // @Tags         Usuários
 // @Accept       json
 // @Produce      json
@@ -297,7 +297,7 @@ func (h *UserHandler) ChangePassword(c *gin.Context) {
 
 // DeleteUser exclui um usuário
 // @Summary      Exclui usuário
-// @Description  Remove logicamente um usuário do sistema (não é permitido excluir a si mesmo)
+// @Description  Remove logicamente um usuário que nunca entrou no sistema e invalida os links abertos dele. Quem já entrou não é excluído (409); não é permitido excluir a si mesmo
 // @Tags         Usuários
 // @Accept       json
 // @Produce      json
@@ -306,6 +306,7 @@ func (h *UserHandler) ChangePassword(c *gin.Context) {
 // @Failure      400  {object}  utils.Response
 // @Failure      401  {object}  utils.Response
 // @Failure      404  {object}  utils.Response
+// @Failure      409  {object}  utils.Response
 // @Router       /users/{id} [delete]
 // @Security     ApiKeyAuth
 func (h *UserHandler) DeleteUser(c *gin.Context) {
@@ -323,6 +324,8 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 	if err := h.userService.DeleteUser(id, utils.RoleFromGinContext(c)); err != nil {
 		if err == utils.ErrNotFound {
 			utils.ErrorResponse(c, http.StatusNotFound, "Usuário não encontrado", err.Error())
+		} else if errors.Is(err, service.ErrUserHasLoggedIn) {
+			utils.ErrorResponse(c, http.StatusConflict, err.Error(), err.Error())
 		} else {
 			utils.ErrorResponse(c, http.StatusBadRequest, "Erro ao excluir usuário", err.Error())
 		}

@@ -18,7 +18,7 @@
 | CFG-087 | Notificações do sistema (sininho), antes do CFG-077 | Não tem | Concluído | Concluído | Testado em 28/12/2026, no computador e no celular |
 | CFG-077 | Tempo limite das chamadas e do envio de e-mail | Não tem | Concluído | Concluído | Testado em 28/12/2026 |
 | CFG-086 | Log do servidor sem dados da conta no login | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
-| CFG-088 | Corrigir ou excluir um usuário que nunca entrou | Não tem | A fazer | A fazer | Pendente |
+| CFG-088 | Corrigir ou excluir um usuário que nunca entrou | Não tem | Concluído | Concluído | Testado em 28/12/2026 |
 | CFG-074 | Carregar cada tela só quando aberta | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular. A recarga após publicar será conferida na VM |
 | CFG-078 | Ícones do menu dentro do sistema | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular |
 | CFG-075 | Cache dos arquivos no navegador | A fazer | Não tem | Não tem | Pendente |

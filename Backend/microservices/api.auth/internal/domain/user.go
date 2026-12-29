@@ -12,10 +12,10 @@ import (
 type User struct {
 	gorm.Model
 
-	Username     string       `gorm:"size:50;not null;unique" json:"username"`
+	Username     string       `gorm:"size:50;not null;uniqueIndex:idx_users_username,where:deleted_at IS NULL" json:"username"`
 	PasswordHash string       `gorm:"size:255;not null;column:password_hash" json:"-"`
 	Name         string       `gorm:"size:100;not null" json:"name"`
-	Email        string       `gorm:"size:100;unique" json:"email"`
+	Email        string       `gorm:"size:100;uniqueIndex:idx_users_email,where:deleted_at IS NULL" json:"email"`
 	Phone        string       `gorm:"size:20" json:"phone"`
 	IsActive     bool         `gorm:"default:true" json:"is_active"`
 	LastLogin    *time.Time   `json:"last_login"`
@@ -82,6 +82,9 @@ type UserFilterRequest struct {
 
 // UpdateUserRequest representa os dados para atualizar um usuário
 type UpdateUserRequest struct {
+	// Username só muda enquanto o usuário não fez o primeiro login; ausente ou igual ao atual, nada muda. O mínimo
+	// de 3 caracteres é conferido no validator, só quando o nome muda.
+	Username  string `json:"username" binding:"omitempty,max=50"`
 	Name      string `json:"name" binding:"omitempty,max=100"`
 	Email     string `json:"email" binding:"omitempty,email,max=100"`
 	Phone     string `json:"phone" binding:"omitempty,max=20"`
@@ -89,6 +92,12 @@ type UpdateUserRequest struct {
 	IsActive  *bool  `json:"is_active"`
 	CompanyID *uint  `json:"company_id"`
 }
+
+// Normalize ajusta o nome da pessoa ao formato em que é gravado. Chame antes de validar.
+func (r *CreateUserRequest) Normalize() { r.Name = utils.FormatName(r.Name) }
+
+// Normalize é o do cadastro; nome ausente continua significando "não mudar".
+func (r *UpdateUserRequest) Normalize() { r.Name = utils.FormatName(r.Name) }
 
 // ChangePasswordRequest representa os dados para alterar a senha
 type ChangePasswordRequest struct {
@@ -131,6 +140,8 @@ type ApiUserDetail struct {
 	IsActive  bool        `json:"is_active"`
 	LastLogin string      `json:"last_login,omitempty"`
 	CompanyID *uint       `json:"company_id"`
+	// PendingInvite: o usuário nunca entrou no sistema (pode ter o nome de usuário corrigido e ser excluído).
+	PendingInvite bool `json:"pending_invite"`
 	// MustChangePassword: o frontend leva o usuário à tela de troca de senha antes de qualquer outra.
 	MustChangePassword bool `json:"must_change_password"`
 	// ActiveCompanyID/ActiveCompanyName/RequiresCompanySelection/
@@ -207,6 +218,7 @@ func ApiUserDetailFromModel(u User) ApiUserDetail {
 		CompanyID:       u.CompanyID,
 		ActiveCompanyID: u.ActiveCompanyID,
 
+		PendingInvite:      u.LastLogin == nil,
 		MustChangePassword: u.MustChangePassword,
 		CreatedAt:          u.CreatedAt.Format("2006-01-02 15:04:05"),
 		UpdatedAt:          u.UpdatedAt.Format("2006-01-02 15:04:05"),

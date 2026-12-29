@@ -1,87 +1,104 @@
-# Tarefa de backend: e-mail depois do cadastro, tempos limite e log do login
+# Tarefa de backend: corrigir ou excluir um usuário que nunca entrou
 
 - **Sprint:** 2
-- **Situação:** Concluída (rodada 2)
-- **IDs:** CFG-077 (e-mail e tempos limite) e CFG-086 (log do login)
+- **Situação:** Concluída (rodada 3)
+- **ID:** CFG-088
 - **Escrita em:** 28/12/2026
 - **Área:** `Backend/`, mais `.claude/rules/` e `GEMINI.md`
-- **Depende de:** CFG-087 (notificações), em commit no `39aaa16`. A tela é a `TASK_FRONTEND.md`, feita ao mesmo tempo com o contrato abaixo. Sem mudança de banco.
+- **Depende de:** CFG-077, em commit no `c036946`. A tela é a `TASK_FRONTEND.md`, feita ao mesmo tempo com o contrato abaixo. **Tem mudança de banco:** índices de `users`, por migração SQL.
 
 ## Objetivo
 
-O cadastro de usuário responde na hora e o e-mail sai depois. Se falhar, quem cadastrou é avisado no sininho. Nenhuma resposta é cortada no meio de um envio.
+Enquanto o usuário não fizer o primeiro login (`last_login` vazio), o nome de usuário pode ser corrigido e o cadastro pode ser excluído. Depois, nenhum dos dois: o caminho é desativar.
 
 ## Situação atual
 
-- `POST /users` e `POST /users/:id/invite` só respondem depois do e-mail. O servidor corta a resposta em 10 s (`SERVER_WRITE_TIMEOUT`), e o envio pode levar 40 s: em `common/mail`, até 20 s para conectar e mais 20 s para enviar.
-- O corte também vale entre os serviços: se o `api.core` levar mais de 10 s, o `api.auth` recebe erro de um e-mail que pode ter saído.
-- No login, `s.db.Save(&user)` regrava o usuário inteiro só para guardar o `last_login`. Em desenvolvimento, o log mostra usuário, e-mail e hash da senha.
+- `PUT /users/:id` ignora o nome de usuário.
+- `DELETE /users/:id` exclui (soft delete) qualquer usuário, mesmo quem já entrou.
+- `users.username` e `users.email` têm `UNIQUE` comum, que conta os excluídos: o validador deixa recadastrar e o banco recusa. O CFG-050 resolveu isso em outras tabelas, não em `users`.
+- O login ignora maiúsculas, mas o cadastro não: `Maria` e `maria` podem coexistir.
+- Dois reenvios de convite ao mesmo tempo deixam dois links válidos (`createToken`).
 
 ## Contrato (vale para as duas tarefas)
 
-| Rota | Resposta |
+| Rota | Mudança |
 |---|---|
-| `POST /users` | 201 logo depois de gravar, sem esperar o e-mail. `email_sent` e `email_error` **deixam de existir** |
-| `POST /users/:id/invite` | 200, "Convite em envio", sem esperar o e-mail. Usuário inexistente, inativo ou que já entrou: igual a hoje. Falha ao gerar o link: 500 |
-| E-mails de teste (sistema e empresa) | Continuam esperando o resultado, agora por até 25 s, sem corte |
+| `PUT /users/:id` | Aceita `username` (opcional, mesmas regras do cadastro). Ausente ou igual ao atual: nada muda. Diferente e o usuário já entrou: 400 no campo `username`, "o nome de usuário não pode mudar depois do primeiro acesso". Em uso: 400 no campo `username`, como no cadastro |
+| `DELETE /users/:id` | Só para quem nunca entrou. Se já entrou: 409, "Este usuário já entrou no sistema e não pode ser excluído. Desative o cadastro." |
+| `GET /users/:id` | Passa a devolver `pending_invite` (`true` = nunca entrou), como a lista já faz |
+
+Permissões atuais: `users.edit` e `users.delete`.
 
 ## Decisões fechadas
 
-1. O envio do convite e das boas-vindas vai para segundo plano, com o mecanismo que a recuperação de senha já usa (`dispatch`). O link do convite é gerado antes de responder.
-2. Falha no envio, ou na geração do link durante o cadastro, gera a notificação do CFG-087, com o mesmo texto e os mesmos cuidados. E-mail enviado não gera nada.
-3. A senha provisória continua só em memória, até o fim do envio. Um `panic` no envio não derruba o serviço.
-4. Sem fila e sem nova tentativa: se o serviço reiniciar no meio do envio, o e-mail se perde. Aceito pelo usuário; fila fica para quando houver cobranças e notas.
-5. O envio SMTP inteiro, da conexão ao fim, dura no máximo 20 s. As rotas que esperam um envio (testes e rotas internas de e-mail do `api.core`) ganham prazo de resposta próprio, de 25 s no serviço e um pouco maior no `api.gateway`, sem aumentar o prazo geral de 10 s das outras. Conferir se o prazo por rota funciona através do `gin` e do `LoggerMiddleware`, que troca o `ResponseWriter`.
-6. **CFG-086:** o login grava só a coluna `last_login`, sem mexer em `updated_at` nem nos relacionamentos. Nenhum dado da conta aparece no log do login. Falha nessa gravação vai para o log e não impede a entrada.
+1. "Nunca entrou" é conferido **no momento da gravação**, no próprio banco (`last_login IS NULL` na condição ou com a linha travada). Se a pessoa entrar no meio, a mudança é recusada.
+2. A exclusão continua soft delete e, na mesma transação, invalida os links abertos do usuário. O link de um excluído não funciona mais, nem para definir a senha.
+3. **Banco:** `username` e `email` com índice único só entre os não excluídos, no padrão do CFG-050: tag no modelo e migração `0006_...sql`, que remove a restrição antiga em banco existente. Idempotente e segura em banco novo. Não alterar `dbversion.go`.
+4. A conferência de nome de usuário e de e-mail em uso passa a ignorar maiúsculas, no cadastro e na edição. Registros já existentes não mudam, e editar outro campo de quem já está em conflito continua possível.
+5. Trocar o nome de usuário não invalida o convite: o link aberto continua valendo.
+6. `createToken` trava a linha do usuário na transação: com reenvios simultâneos, só o último link vale. O mesmo travamento protege a exclusão contra um reenvio no mesmo instante.
+7. A regra do DEVELOP continua: quem não é DEVELOP recebe 404 para usuário DEVELOP. Ninguém exclui a si mesmo.
+8. As duas ações continuam na Auditoria, com o antes e o depois.
 
 ## Fica de fora
 
-Fila no banco, reenvio automático, mudança no prazo geral dos servidores, e a edição ou exclusão de quem nunca entrou (CFG-088).
+Exclusão definitiva dos dados, restaurar excluído, trocar o nome de usuário de quem já entrou e juntar cadastros que hoje só diferem em maiúsculas.
 
 ## Critérios de aceite
 
-1. Com servidor de e-mail lento (15 s) ou fora do ar, `POST /users` e o reenvio respondem em menos de 2 s, com o usuário e as permissões do perfil gravados.
-2. Lento, mas com sucesso: o e-mail sai uma vez e nenhum aviso falso aparece. Com falha: um aviso, só para quem pediu.
-3. E-mail de teste com servidor de 15 s responde com sucesso, também pelo gateway. Servidor que nunca responde: erro claro em até 25 s.
-4. As demais rotas seguem com o prazo de 10 s.
-5. No login, o log em desenvolvimento não traz usuário, e-mail nem hash; `last_login` é gravado e `updated_at` não muda.
-6. Swagger regerado; `email.md`, `notificacoes.md` e `GEMINI.md` em dia (este abaixo de 24.000 bytes).
+1. Contrato atendido, para quem nunca entrou e para quem já entrou.
+2. Excluído: o login é recusado, o link não funciona, some da lista, e o mesmo nome de usuário e e-mail podem ser cadastrados de novo, inclusive duas vezes seguidas.
+3. Login no mesmo instante da exclusão ou da troca: nunca fica um usuário com acesso e excluído pela regra nova.
+4. A migração funciona em banco novo e em banco existente (v6), com usuários já excluídos, e subir de novo não repete nada.
+5. Dois não excluídos com o mesmo nome de usuário ou e-mail continuam impossíveis, também em cadastros simultâneos.
+6. Swagger regerado; `banco.md`, `email.md` e `GEMINI.md` em dia (este abaixo de 24.000 bytes); mudança de banco no `PROXIMA_VERSAO.md`.
 
 ## Divisão dos testes (para não repetir)
 
-- **Executor:** `go build work`, `go vet work`, `go test work` sem banco e testes automáticos das decisões.
-- **Revisor:** critérios 1 a 5, com Postgres descartável e um servidor SMTP falso, lento e com erro.
+- **Executor:** `go build work`, `go vet work`, `go test work` sem banco e testes automáticos das decisões (os de banco seguem o padrão do projeto).
+- **Revisor:** critérios 1 a 5, com Postgres descartável.
 - **Usuário:** o roteiro na tela.
 
 ## Andamento
 
 ### Resumo Executor: rodada 1 (28/12/2026)
-- **Feito:** convite e boas-vindas em segundo plano (link gerado antes; falha vira notificação; `panic` contido); `email_sent`/`email_error` removidos; reenvio responde "Convite em envio" e dá 500 se o link falhar; SMTP inteiro em 20 s; prazo por rota (25 s nos e-mails de teste e rotas internas, 28 s no gateway, via `common/httpdeadline` e `Unwrap` na auditoria); login grava só `last_login`, e a auditoria de sessão vai para o log sem valores; Swagger, regras e `GEMINI.md`.
-- **Além do pedido:** falha no `QUIT` depois de a mensagem aceita não conta como erro (evita aviso falso); estouro do prazo SMTP ganhou texto "o servidor ... não respondeu em 20s".
-- **Arquivos alterados:** `common/` (`httpdeadline/` novo, `mail/mail.go`, `middlewares/audit_changes.go` e `auth_audit.go`, `internalmail/client.go`); `api.auth` (`service/`: `auth_service`, `password_reset_service`, `user_service`, `user_email_notice`; `handlers/users.go`; `domain/user.go`); `api.core/internal/routes/routes.go`; `api.gateway` (`main.go`, `docs/`); testes; `.claude/rules/` (`email`, `notificacoes`, `frontend`); `GEMINI.md`.
-- **Validação:** `go build work`, `go vet work` e `go test work` sem banco: OK.
-- **Não verificado / avisos:** dependem de Postgres (ignorados aqui): `routes/login_log_test.go` (CFG-086), `service/user_invite_test.go` e `TestCadastro_*` de `notification_service_test.go`. SMTP lento ponta a ponta (critérios 1 a 3) não rodado. No reenvio, mantive o aviso no sininho também quando o link não é gerado (já era assim; a decisão 2 só cita o cadastro).
+- **Feito:** contrato e decisões 1 a 8. Exclusão e edição com a linha travada; login recusado se a conta foi excluída ou renomeada antes de gravar o `last_login`; `createToken` e `ResetPassword` travam o usuário; índices parciais e migração `0006`.
+- **Além do texto da tarefa (conferir):** `ChangePassword` grava só as colunas da senha (o `Save` podia apagar o `last_login` ou reativar um excluído); cadastro e edição entram em fila (advisory lock) para "maria" e "Maria" simultâneos; `refresh-token` recusa sessão emitida antes de a conta existir (agora o nome de um excluído pode ser reusado, e excluídos antigos que já tinham entrado poderiam ter sessão aberta).
+- **Arquivos alterados:** `api.auth` (`domain/user.go`, `repository/user_repository.go`, `validator/user_validator.go`, `service/user_service.go`, `auth_service.go`, `password_reset_service.go`, `handlers/users.go`), `common/dbversion/migrations/0006_cfg088_usuarios_indices_parciais.sql`, Swagger, `rbac-sessao.md`, `banco.md`, `email.md`, `GEMINI.md`.
+- **Validação:** `go build work`, `go vet work` e `go test work` (sem `TEST_DATABASE_URL`) passam; Swagger regerado.
+- **Não verificado:** nada contra Postgres. Dependem dele: `service/user_never_logged_test.go`, `domain/user_index_test.go`, `TestMigracoesEmbutidas_UsuariosDeBancoAntigo` e os testes antigos de convite e recuperação. Só `domain/user_pending_invite_test.go` rodou.
+- **Aviso:** a migração cobre o `UNIQUE` antigo com os nomes `uni_users_*` e `users_*_key`, mas com `DB_AUTO_MIGRATE` ligado o `AutoMigrate` roda antes dela e só sabe remover `uni_users_*`: num banco com `users_*_key` o boot pararia. Conferir o nome no banco v6.
 
-### Resumo Revisor: rodada 1 (28/12/2026): APROVADO
-- **Conferido:** diff de `Backend/`, regras, `GEMINI.md` (21.787 bytes), Swagger e `PROXIMA_VERSAO.md`. Testes de `common` e `api.auth` com Postgres descartável: OK, com o de log do login e os `TestCadastro_*` executados; `TestEmail_*` do `api.core`: OK.
-- **Critérios 1 a 5 (pelo gateway, SMTP falso):** cadastro e reenvio em menos de 0,25 s em todos os modos, com as 63 permissões do perfil; normal, lento (15 s) e `QUIT` lento: um e-mail por pedido e nenhum aviso; senha recusada, fora do ar e sem resposta: um aviso por pedido, só para quem pediu; e-mail de teste de 15 s com sucesso (sistema e empresa) e sem resposta com erro em 20 s; rota comum presa por 13 s é cortada pelo prazo de 10 s, na mesma conexão de uma rota de e-mail; login sem usuário, e-mail ou hash no log, `updated_at` igual. Senha provisória e link fora dos logs, de `system_logs` e das notificações. Dois reenvios seguidos: só o último link vale.
-- **Observações, sem correção (não bloqueiam):** (a) dois reenvios exatamente simultâneos deixam 2 links válidos (`createToken`, anterior a esta tarefa): sugiro item de backlog; (b) com o servidor fora do ar o motivo sai genérico ("Não foi possível concluir a operação"); (c) sem resposta, o motivo no sininho e no teste repete o nome do servidor e mostra endereços de rede internos (`read tcp ... i/o timeout`).
-- **Não verificado:** tela; SMTP com TLS/STARTTLS; `panic` e reinício no meio do envio pelo ambiente (o `panic` só pela leitura e pela suíte); suíte inteira, build e vet do `api.core`.
-
-### Correções do PO: rodada 1 (28/12/2026)
-- **P1.1** Texto do motivo quando o servidor de e-mail falha, igual no sininho e no e-mail de teste, sem endereço de rede nem termo técnico (o detalhe continua no log do servidor):
-  - fora do ar, recusando conexão ou nome não encontrado: "não foi possível conectar ao servidor de e-mail smtp.exemplo.com:587" (hoje sai "Não foi possível concluir a operação");
-  - sem resposta no prazo: "o servidor de e-mail smtp.exemplo.com:587 não respondeu a tempo" (hoje repete o nome e mostra `read tcp ... i/o timeout`);
-  - senha recusada e demais respostas do servidor: como hoje.
-- Reenvios simultâneos do convite deixando dois links válidos: já existia, fica para o CFG-088.
+### Resumo Revisor: rodada 1 (28/12/2026): CORREÇÕES
+- **Conferido (Postgres descartável):** `common` e `api.auth` com banco (só falham o teste do R1.1 e o `TestMainCompilaSozinho`, por não haver `go` no container); critérios 1 a 5 pelos serviços reais atrás do gateway, inclusive DEVELOP (404) e Auditoria; banco novo e banco v6 (commit `ee8dfc5`, restrições `uni_users_username` e `uni_users_email`), com excluídos, subindo duas vezes; concorrência repetida, sem deadlock e sem 500. Os quatro acréscimos são necessários e não quebraram a renovação de sessão (antiga e de conta recém-criada), a troca da própria senha nem o convite.
+- **R1.1** (média) `service/user_never_logged_test.go:94-96`: `TestEmUso_IgnoraMaiusculas` falha com banco. `ValidationErrors.Error()` devolve só a primeira mensagem, então a do e-mail nunca aparece → conferir pelos campos (`FieldMessages()`). Com essa asserção corrigida (cópia fora do repositório), o pacote `service` passa inteiro.
+- **R1.2** (baixa) `domain/user.go` + `api.auth/main.go` (`prepareDatabase`): com restrições chamadas `users_username_key`/`users_email_key` e `DB_AUTO_MIGRATE=true`, o `api.auth` não sobe (`constraint "uni_users_username" of relation "users" does not exist`), porque o `AutoMigrate` roda antes da `0006`. Com `false`, o boot manda ligar a opção, que então falha. O banco v6 usa `uni_*`, logo não há caso real conhecido → remover as restrições `users_*_key` antes do `AutoMigrate`, com teste desses nomes.
+- **R1.3** (baixa) `service/auth_service.go` (`RefreshToken`): a conta recriada recusa a sessão antiga (401), mas renomear um usuário que nunca entrou, criado antes daquela sessão, para o nome de um excluído antigo faz a sessão do excluído renovar nessa conta (200) → recusar também quando houver excluído com o mesmo nome e `deleted_at` posterior à emissão do token (`Unscoped`), com teste. Só alcança excluídos antes desta versão, enquanto o token de renovação vale.
+- **Avisos (sem correção nesta tarefa):** com `DB_AUTO_MIGRATE=false` o serviço só sobe depois de a `0006` ser aplicada (comportamento já existente; levar ao `Deploy`). A troca da senha de outro usuário exige `current_password` (igual no v6), então "troca pelo admin junto com exclusão" não foi exercida. Na Auditoria, o `PUT` mostra também perfil, permissões e `last_login` como alterados sem terem mudado; o formato da resposta não mudou nesta tarefa (não conferido no v6).
 
 ### Resumo Executor: rodada 2 (28/12/2026)
-- **P1.1:** corrigido. A causa era o marcador `dial tcp` da tradução de erros de banco. `mail.NetworkError` dá o texto ao usuário só com o servidor configurado; o detalhe vai para o log do `api.core`; `response_dberror.go` não mudou. A limpeza do motivo no `user_email_notice.go` deixa de mascarar nome de servidor longo. Conexão que cai no meio: "a conexão com o servidor de e-mail X foi interrompida".
-- **Validação:** `go build work`, `go vet work`, testes de `common` e `api.auth` e os de e-mail do `api.core`, sem banco: OK.
+- **R1.1:** corrigido: o teste confere `FieldMessages()` e exige os erros de nome e de e-mail.
+- **R1.2:** corrigido: o `prepareDatabase` remove `users_username_key` e `users_email_key` antes do `AutoMigrate` (só com a opção ligada). Teste em `bootstrap_test.go`.
+- **R1.3:** corrigido: o `RefreshToken` recusa quando há excluído com o mesmo nome e `deleted_at` igual ou posterior à emissão; a checagem do `created_at` continua. Os dois casos estão em `TestRefresh_NomeDeExcluido`. Como a emissão não tem fração de segundo, uma sessão aberta no mesmo segundo da exclusão de um homônimo é recusada na renovação.
+- **Arquivos alterados:** `api.auth/main.go`, `bootstrap_test.go`, `service/auth_service.go`, `service/user_never_logged_test.go`, `rbac-sessao.md`, `banco.md`, `GEMINI.md`.
+- **Validação:** `go build work`, `go vet work` e `go test work` (sem `TEST_DATABASE_URL`) passam.
+- **Não verificado:** os testes com banco (os três acima).
 
 ### Resumo PO: rodada 2 (28/12/2026): LIBERADA PARA TESTE
-- P1.1 conferido pelo PO no código e com os testes dos pacotes alterados, sem nova passagem pelo Revisor. A limpeza de segredos do aviso continua escondendo token, link e senha.
-- Roteiro com a tela: reiniciar o backend; cadastrar com e-mail certo e com a porta errada; reenviar; e-mail de teste nos dois casos; permissões do novo usuário; log do login.
+- R1.1 a R1.3 conferidos pelo PO, no lugar do Revisor: leitura das correções e `go test` de `api.auth` e `common` com Postgres descartável, tudo passando, inclusive os três testes das correções.
+- Aceito: quem fizer login no mesmo segundo da exclusão de um homônimo precisa entrar de novo depois.
+- **Para o Deploy:** com `DB_AUTO_MIGRATE=false`, o serviço só sobe depois de a migração `0006` ser aplicada.
 
-### Resumo PO: rodada 2 (28/12/2026): CONCLUÍDA
-- Testada e aprovada pelo usuário em 28/12/2026. A notificação que não tinha chegado era do teste: a empresa usava e-mail próprio, sem falha. Com a porta errada nela, o aviso chegou.
+### Correções do teste: rodada 2 (28/12/2026)
+- Roteiro aprovado pelo usuário, com um ajuste:
+- **T2.1** O nome do usuário é gravado como foi digitado ("arthur da silva pires"). Esperado: `utils.FormatName` antes da validação, no cadastro e na edição, como em clientes e fornecedores ("Arthur da Silva Pires"). Vale só para o nome, não para o nome de usuário. Registros antigos não mudam sozinhos: são ajustados ao serem salvos.
+
+### Resumo Executor: rodada 3 (28/12/2026)
+- **T2.1:** corrigido: `utils.FormatName` no nome, antes da validação, no cadastro e na edição (únicos caminhos do `api.auth` que recebem nome de pessoa); nome só com espaços é recusado no cadastro. Regra em `backend.md`.
+- **Validação:** `go build work`, `go vet work` e `go test work` sem banco passam, com `domain/user_name_test.go`; testes com banco não rodados.
+
+### Resumo PO: rodada 3 (28/12/2026): LIBERADA PARA TESTE
+- T2.1 lido pelo PO; `go test` de `api.auth` e `common` com Postgres descartável, tudo passando.
+
+### Resumo PO: rodada 3 (28/12/2026): CONCLUÍDA
+- Testada e aprovada pelo usuário em 28/12/2026.

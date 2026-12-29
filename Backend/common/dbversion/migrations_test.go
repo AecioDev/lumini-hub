@@ -234,3 +234,33 @@ func TestMigracao0005_FornecedorSemDocumento(t *testing.T) {
 		t.Errorf("fornecedores = %d, quer 5 (nenhum perdido na migração)", n)
 	}
 }
+
+// CFG-088: num banco v6, com usuários já excluídos, a migração troca o UNIQUE comum pelo índice parcial.
+func TestMigracoesEmbutidas_UsuariosDeBancoAntigo(t *testing.T) {
+	db := testutil.OpenTestDB(t)
+	exec := func(sql string) error { return db.Exec(sql).Error }
+	for _, sql := range []string{
+		`CREATE TABLE users (id serial, username varchar(50), email varchar(100), deleted_at timestamptz,
+			CONSTRAINT uni_users_username UNIQUE (username), CONSTRAINT uni_users_email UNIQUE (email))`,
+		`INSERT INTO users (username, email, deleted_at) VALUES ('ana', 'ana@x.com', now())`,
+	} {
+		if err := exec(sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := ApplyMigrations(db); err != nil {
+		t.Fatalf("aplicar: %v", err)
+	}
+	if applied, err := ApplyMigrations(db); err != nil || len(applied) != 0 {
+		t.Fatalf("subir de novo aplicou %v, %v", applied, err)
+	}
+	if err := exec(`INSERT INTO users (username, email) VALUES ('ana', 'ana@x.com')`); err != nil {
+		t.Errorf("o excluído não deveria ocupar o nome: %v", err)
+	}
+	if exec(`INSERT INTO users (username, email) VALUES ('ana', 'b@x.com')`) == nil {
+		t.Error("dois não excluídos com o mesmo nome")
+	}
+	if exec(`INSERT INTO users (username, email) VALUES ('bia', 'ana@x.com')`) == nil {
+		t.Error("dois não excluídos com o mesmo e-mail")
+	}
+}

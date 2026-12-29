@@ -255,3 +255,33 @@ func TestPrepareDatabase_FlagDesligadaEmBancoPopuladoNaoMexeEmNada(t *testing.T)
 		t.Errorf("a flag desligada alterou o banco: antes %+v, depois %+v", before, after)
 	}
 }
+
+// CFG-088: banco antigo com o UNIQUE no nome padrão do Postgres continua subindo.
+func TestPrepareDatabase_RestricoesAntigasDeUsuarios(t *testing.T) {
+	db := testutil.OpenTestDB(t)
+	cfg := &config.Config{}
+	cfg.Database.AutoMigrate = true
+	if err := prepareDatabase(db, cfg); err != nil {
+		t.Fatalf("primeiro boot: %v", err)
+	}
+	for _, sql := range []string{
+		"DROP INDEX idx_users_username", "DROP INDEX idx_users_email",
+		"ALTER TABLE users ADD CONSTRAINT users_username_key UNIQUE (username)",
+		"ALTER TABLE users ADD CONSTRAINT users_email_key UNIQUE (email)",
+		"DELETE FROM schema_migrations WHERE name LIKE '0006%'",
+	} {
+		if err := db.Exec(sql).Error; err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	for boot := 1; boot <= 2; boot++ {
+		if err := prepareDatabase(db, cfg); err != nil {
+			t.Fatalf("boot %d: %v", boot, err)
+		}
+	}
+	var unique int64
+	db.Raw("SELECT count(*) FROM pg_constraint WHERE conrelid = 'users'::regclass AND contype = 'u'").Scan(&unique)
+	if unique != 0 {
+		t.Errorf("sobraram %d restrições UNIQUE em users", unique)
+	}
+}

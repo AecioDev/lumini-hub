@@ -17,6 +17,7 @@ import (
 	"lumini-hub/common/utils"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -96,6 +97,9 @@ func (s *PasswordResetService) ForgotPassword(email, requestedIP string) error {
 	}
 
 	token, err := s.createToken(user.ID, domain.TokenPurposeReset, PasswordResetTTL, requestedIP)
+	if errors.Is(err, utils.ErrNotFound) {
+		return nil // excluído nesse meio tempo
+	}
 	if err != nil {
 		return err
 	}
@@ -118,6 +122,17 @@ func (s *PasswordResetService) ForgotPassword(email, requestedIP string) error {
 	return nil
 }
 
+// lockUser trava a linha do usuário não excluído até o fim da transação. Quem mexe nos links dele passa por aqui
+// antes de tocar nos tokens (a mesma ordem da exclusão, sem deadlock).
+func lockUser(tx *gorm.DB, userID uint) error {
+	var user domain.User
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", userID).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return utils.ErrNotFound
+	}
+	return err
+}
+
 // createToken gera um token novo para o usuário e invalida os anteriores ainda abertos (mas os mantém, para a
 // contagem do limite de pedidos). Devolve o valor puro, que só existe para ir no link do e-mail.
 func (s *PasswordResetService) createToken(userID uint, purpose string, ttl time.Duration, requestedIP string) (string, error) {
@@ -127,6 +142,10 @@ func (s *PasswordResetService) createToken(userID uint, purpose string, ttl time
 	}
 	now := time.Now()
 	err = s.db.Transaction(func(tx *gorm.DB) error {
+		// Com reenvios simultâneos, um espera o outro e só o último link fica aberto.
+		if err := lockUser(tx, userID); err != nil {
+			return err
+		}
 		if err := tx.Model(&domain.PasswordResetToken{}).
 			Where("user_id = ? AND used_at IS NULL", userID).
 			Update("used_at", now).Error; err != nil {
@@ -215,6 +234,12 @@ func (s *PasswordResetService) ResetPassword(token, newPassword string) error {
 	}
 
 	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockUser(tx, record.UserID); errors.Is(err, utils.ErrNotFound) {
+			return ErrInvalidResetToken
+		} else if err != nil {
+			return err
+		}
+
 		// O UPDATE condicional garante uso único mesmo com duas requisições simultâneas com o mesmo token.
 		claimed := tx.Model(&domain.PasswordResetToken{}).
 			Where("id = ? AND used_at IS NULL", record.ID).

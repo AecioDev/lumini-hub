@@ -3414,7 +3414,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Altera os dados cadastrais e o perfil de um usuário existente",
+                "description": "Altera os dados cadastrais e o perfil de um usuário existente. O nome de usuário (opcional) só muda enquanto o usuário não fez o primeiro login",
                 "consumes": [
                     "application/json"
                 ],
@@ -3494,7 +3494,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Remove logicamente um usuário do sistema (não é permitido excluir a si mesmo)",
+                "description": "Remove logicamente um usuário que nunca entrou no sistema e invalida os links abertos dele. Quem já entrou não é excluído (409); não é permitido excluir a si mesmo",
                 "consumes": [
                     "application/json"
                 ],
@@ -3535,6 +3535,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/utils.Response"
                         }
@@ -4528,6 +4534,10 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "pending_invite": {
+                    "description": "PendingInvite: o usuário nunca entrou no sistema (pode ter o nome de usuário corrigido e ser excluído).",
+                    "type": "boolean"
+                },
                 "permissions": {
                     "type": "array",
                     "items": {
@@ -5510,6 +5520,11 @@ const docTemplate = `{
                 },
                 "role_id": {
                     "type": "integer"
+                },
+                "username": {
+                    "description": "Username só muda enquanto o usuário não fez o primeiro login; ausente ou igual ao atual, nada muda. O mínimo\nde 3 caracteres é conferido no validator, só quando o nome muda.",
+                    "type": "string",
+                    "maxLength": 50
                 }
             }
         },

@@ -40,6 +40,8 @@ export interface ApiUserDetail {
   role: ApiUserRole;
   is_active: boolean;
   last_login?: string;
+  // O usuário nunca entrou no sistema: a edição deixa corrigir o nome de usuário.
+  pending_invite?: boolean;
   company_id: number | null;
   // Troca de senha obrigatória no primeiro acesso: o app leva o usuário à tela de troca antes de qualquer outra.
   must_change_password?: boolean;

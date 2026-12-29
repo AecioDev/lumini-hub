@@ -10,11 +10,15 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 - **CFG-087** (backend e frontend, testado em 28/12/2026): **esta versão tem mudança de banco**: tabela nova `notifications` (a versão do banco sobe no release). Criada sozinha no boot com `DB_AUTO_MIGRATE` ligado; sem configuração nova.
 
+- **CFG-088** (backend e frontend, testado em 28/12/2026): **tem mudança de banco**: o nome de usuário e o e-mail passam a ser únicos só entre os usuários não excluídos (migração `0006`, aplicada no boot; a versão do banco sobe no release). Sem configuração nova.
+
 - **CFG-071** (deploy, implementado, aguardando teste): backup diário do banco, sem mudança de banco. Serviço novo `backup` no `docker-compose.prod.yml`: cópia às 3h de Brasília, criptografada, guardada na VM e num destino externo (7 mais recentes em cada um), com aviso por serviço externo quando falhar. Para ligar: `BACKUP_AGE_PUBLIC_KEY`, `BACKUP_REMOTE`, `BACKUP_PING_URL` (e, se quiser mudar o horário ou o fuso, `BACKUP_TIME` e `BACKUP_TZ`) no `deploy/.env`, mais o arquivo `deploy/backup-config/rclone.conf`. Sem isso o sistema sobe normalmente, sem backup. Passo a passo em "Backup e restauração" no `deploy/README.md`.
 
 - **CFG-076** (backend, testado em 28/12/2026): limite de conexões com o banco, por serviço, sem mudança de banco. Variáveis opcionais `DB_MAX_OPEN_CONNS` (20), `DB_MAX_IDLE_CONNS` (5), `DB_CONN_MAX_LIFETIME_MIN` (30) e `DB_CONN_MAX_IDLE_MIN` (5), repassadas no `docker-compose.prod.yml`; nenhum `.env` precisa mudar.
 
 ## Novidades e melhorias
+
+- **CFG-088** (backend e frontend, testado em 28/12/2026): enquanto o usuário não fizer o primeiro acesso, dá para corrigir o nome de usuário e excluir o cadastro; depois, o caminho é desativar. O nome do usuário passa a ser gravado com as iniciais maiúsculas, como em clientes e fornecedores.
 
 - **CFG-077** (backend e frontend, testado em 28/12/2026): o cadastro de usuário e o reenvio do convite respondem na hora e o e-mail sai depois (se falhar, quem pediu é avisado no sininho); as chamadas passam a ter tempo limite, com mensagem clara, e o e-mail de teste não é mais cortado. Sem mudança de banco nem de configuração.
 

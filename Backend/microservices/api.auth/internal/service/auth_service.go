@@ -156,12 +156,16 @@ func (s *AuthService) Login(username, password string) (*LoginResponse, error) {
 		return nil, err
 	}
 
-	// Atualizar último login: só a coluna, sem regravar o usuário nem mexer em updated_at. A falha não impede entrar.
+	// Atualizar último login: só a coluna, sem regravar o usuário nem mexer em updated_at. A falha não impede entrar,
+	// mas não achar mais a conta (excluída ou com o nome trocado durante o login) impede.
 	now := time.Now()
 	user.LastLogin = &now
-	if err := database.HideQueryValues(s.db).Model(&domain.User{}).Where("id = ?", user.ID).
-		UpdateColumn("last_login", now).Error; err != nil {
-		log.Printf("Login: não foi possível gravar o último acesso do usuário %d: %v", user.ID, err)
+	written := database.HideQueryValues(s.db).Model(&domain.User{}).Where("id = ? AND username = ?", user.ID, user.Username).
+		UpdateColumn("last_login", now)
+	if written.Error != nil {
+		log.Printf("Login: não foi possível gravar o último acesso do usuário %d: %v", user.ID, written.Error)
+	} else if written.RowsAffected == 0 {
+		return nil, &LoginFailure{Reason: LoginFailureUnknownUser, err: ErrInvalidCredentials}
 	}
 
 	userDetail := domain.ApiUserDetailFromModel(user)
@@ -194,6 +198,24 @@ func (s *AuthService) RefreshToken(refreshToken string) (*LoginResponse, error) 
 	result := s.db.Preload("Role").Preload("Role.Permissions").Preload("Permissions").Where("LOWER(username) = LOWER(?)", claims.Subject).First(&user)
 	if result.Error != nil {
 		return nil, result.Error
+	}
+
+	// O nome de usuário de um excluído pode ser cadastrado de novo: a sessão antiga não vale para a conta nova.
+	if claims.IssuedAt != nil && claims.IssuedAt.Before(user.CreatedAt.Truncate(time.Second)) {
+		return nil, ErrInvalidCredentials
+	}
+	// Nem para uma conta antiga renomeada para o nome de um excluído depois da emissão da sessão dele. O IssuedAt não
+	// tem fração de segundo: exclusão no mesmo segundo da emissão também recusa.
+	if claims.IssuedAt != nil {
+		var deletedSince int64
+		if err := s.db.Unscoped().Model(&domain.User{}).
+			Where("LOWER(username) = LOWER(?) AND deleted_at >= ?", claims.Subject, claims.IssuedAt.Time).
+			Count(&deletedSince).Error; err != nil {
+			return nil, err
+		}
+		if deletedSince > 0 {
+			return nil, ErrInvalidCredentials
+		}
 	}
 
 	// Verificar se o usuário está ativo

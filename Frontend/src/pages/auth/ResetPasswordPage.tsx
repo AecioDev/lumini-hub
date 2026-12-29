@@ -41,7 +41,9 @@ export function ResetPasswordPage() {
       );
       navigate("/login", { replace: true });
     } catch (error) {
-      setLinkError(getApiErrorMessage(error, "Não foi possível redefinir a senha. Tente novamente."));
+      const message = getApiErrorMessage(error, "Não foi possível redefinir a senha. Tente novamente.");
+      // A mensagem da API para link inválido fala em redefinição de senha, o que não serve para o convite.
+      setLinkError(isInvite && /^link inválido ou expirado/i.test(message) ? "Link inválido ou expirado" : message);
     } finally {
       setSubmitting(false);
     }

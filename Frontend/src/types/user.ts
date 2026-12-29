@@ -18,6 +18,8 @@ export interface CreateUserRequest {
 }
 
 export interface UpdateUserRequest {
+  // Só quando muda, e só para quem nunca entrou.
+  username?: string;
   name?: string;
   email?: string;
   phone?: string;

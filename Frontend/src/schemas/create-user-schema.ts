@@ -2,12 +2,14 @@ import { z } from "zod";
 
 // Espelha as tags `binding` de CreateUserRequest
 // (Backend/microservices/api.auth/internal/domain/user.go).
+export const usernameSchema = z
+  .string()
+  .min(3, "Mínimo 3 caracteres")
+  .max(50, "Máximo 50 caracteres");
+
 export const createUserSchema = z
   .object({
-    username: z
-      .string()
-      .min(3, "Mínimo 3 caracteres")
-      .max(50, "Máximo 50 caracteres"),
+    username: usernameSchema,
     // Obrigatória só sem convite (ver superRefine); com convite o usuário define a própria senha pelo link.
     password: z
       .string()

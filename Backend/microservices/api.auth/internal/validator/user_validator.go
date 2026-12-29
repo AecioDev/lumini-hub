@@ -1,6 +1,8 @@
 package validator
 
 import (
+	"unicode/utf8"
+
 	"lumini-hub/api.auth/internal/domain"
 	"lumini-hub/api.auth/internal/repository"
 )
@@ -24,24 +26,14 @@ func NewUserValidator(userRepo repository.UserRepository, roleRepo repository.Ro
 func (v *UserValidator) ValidateForCreation(req domain.CreateUserRequest) error {
 	var errors ValidationErrors
 
-	// Verificar se o username já existe
-	exists, err := v.userRepo.ExistsByUsername(req.Username)
-	if err != nil {
-		return err
-	}
-	if exists {
-		errors.AddError("username", "nome de usuário já está em uso")
+	// Só espaços passa pelo "required" e fica vazio depois de normalizado
+	if req.Name == "" {
+		errors.AddError("name", "nome é obrigatório")
 	}
 
-	// Verificar se o email já existe (se fornecido)
-	if req.Email != "" {
-		exists, err := v.userRepo.ExistsByEmail(req.Email)
-		if err != nil {
-			return err
-		}
-		if exists {
-			errors.AddError("email", "email já está em uso")
-		}
+	// Verificar se o username e o email já existem
+	if err := CheckNewIdentity(v.userRepo, req, &errors); err != nil {
+		return err
 	}
 
 	// Verificar se o perfil existe
@@ -64,6 +56,60 @@ func (v *UserValidator) ValidateForCreation(req domain.CreateUserRequest) error 
 	return nil
 }
 
+// CheckNewIdentity acrescenta a errs o nome de usuário e o e-mail que já estão em uso (sem diferenciar maiúsculas,
+// só entre os não excluídos).
+func CheckNewIdentity(repo repository.UserRepository, req domain.CreateUserRequest, errs *ValidationErrors) error {
+	exists, err := repo.ExistsByUsername(req.Username)
+	if err != nil {
+		return err
+	}
+	if exists {
+		errs.AddError("username", "nome de usuário já está em uso")
+	}
+	if req.Email == "" {
+		return nil
+	}
+	exists, err = repo.ExistsByEmail(req.Email)
+	if err != nil {
+		return err
+	}
+	if exists {
+		errs.AddError("email", "email já está em uso")
+	}
+	return nil
+}
+
+// CheckIdentityChange confere a troca de nome de usuário e de e-mail. Só o que muda é conferido, para quem já está em
+// conflito continuar editando os outros campos. O nome de usuário só muda antes do primeiro acesso.
+func CheckIdentityChange(repo repository.UserRepository, user *domain.User, req domain.UpdateUserRequest, errs *ValidationErrors) error {
+	if req.Username != "" && req.Username != user.Username {
+		switch {
+		case user.LastLogin != nil:
+			errs.AddError("username", "o nome de usuário não pode mudar depois do primeiro acesso")
+		case utf8.RuneCountInString(req.Username) < 3:
+			errs.AddError("username", "nome de usuário deve ter pelo menos 3 caracteres")
+		default:
+			exists, err := repo.ExistsByUsernameExcept(req.Username, user.ID)
+			if err != nil {
+				return err
+			}
+			if exists {
+				errs.AddError("username", "nome de usuário já está em uso")
+			}
+		}
+	}
+	if req.Email != "" && req.Email != user.Email {
+		exists, err := repo.ExistsByEmailExcept(req.Email, user.ID)
+		if err != nil {
+			return err
+		}
+		if exists {
+			errs.AddError("email", "email já está em uso")
+		}
+	}
+	return nil
+}
+
 // ValidateForUpdate valida os dados para atualização de um usuário
 func (v *UserValidator) ValidateForUpdate(id uint, req domain.UpdateUserRequest) error {
 	var errors ValidationErrors
@@ -78,15 +124,9 @@ func (v *UserValidator) ValidateForUpdate(id uint, req domain.UpdateUserRequest)
 		return errors
 	}
 
-	// Verificar se o email já está em uso por outro usuário (se fornecido)
-	if req.Email != "" && req.Email != user.Email {
-		exists, err := v.userRepo.ExistsByEmailExcept(req.Email, id)
-		if err != nil {
-			return err
-		}
-		if exists {
-			errors.AddError("email", "email já está em uso")
-		}
+	// Nome de usuário e email (o service confere de novo dentro da transação)
+	if err := CheckIdentityChange(v.userRepo, user, req, &errors); err != nil {
+		return err
 	}
 
 	// Verificar se o perfil existe (se fornecido)

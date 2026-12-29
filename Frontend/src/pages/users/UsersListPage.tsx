@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BellOutlined, EditOutlined, EyeOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
+import { BellOutlined, DeleteOutlined, EditOutlined, EyeOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   Avatar,
   Button,
@@ -14,7 +14,7 @@ import { roleService } from "@/services/roles/role-service";
 import { useAuth } from "@/contexts/AuthContext";
 import { UserDetailDrawer } from "@/components/users/UserDetailDrawer";
 import { useFeedback } from "@/hooks/useFeedback";
-import { getApiErrorMessage } from "@/utils/api-error";
+import { getApiErrorMessage, isConflictError } from "@/utils/api-error";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { getAvatarGradient, getInitials, getTagColor } from "@/utils/avatar";
 import type { ApiUser } from "@/types/auth";
@@ -37,12 +37,13 @@ interface UserFilters {
 const NO_FILTERS: UserFilters = {};
 
 export function UsersListPage() {
-  const { hasPermission } = useAuth();
+  const { user: currentUser, hasPermission } = useAuth();
   const feedback = useFeedback();
 
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [totalRows, setTotalRows] = useState(0);
   const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<UserFilters>(NO_FILTERS);
@@ -76,6 +77,11 @@ export function UsersListPage() {
       })
       .then((result) => {
         if (cancelled) return;
+        // A página ficou vazia (ex.: o último cadastro dela foi excluído): volta para a anterior.
+        if (!result.users?.length && page > 1) {
+          setPage(page - 1);
+          return;
+        }
         setUsers(result.users);
         setTotalRows(result.pagination?.totalRows ?? result.users.length);
       })
@@ -88,7 +94,7 @@ export function UsersListPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, debouncedSearch, filters, feedback]);
+  }, [page, debouncedSearch, filters, reloadKey, feedback]);
 
   // Gera um novo link e pede o reenvio do convite (o link anterior deixa de valer); o e-mail sai em segundo plano.
   const resendInvite = async (user: ApiUser) => {
@@ -102,6 +108,18 @@ export function UsersListPage() {
       );
     } catch (error) {
       feedback.error(getApiErrorMessage(error, "Não foi possível reenviar o convite."), "Convite não enviado");
+    }
+  };
+
+  const handleDelete = async (user: ApiUser) => {
+    try {
+      await userService.remove(user.id);
+      feedback.success("Usuário excluído com sucesso.");
+      setReloadKey((key) => key + 1);
+    } catch (error) {
+      feedback.error(getApiErrorMessage(error, "Não foi possível excluir o usuário."));
+      // A pessoa entrou enquanto a lista estava aberta: atualiza para tirar a ação.
+      if (isConflictError(error)) setReloadKey((key) => key + 1);
     }
   };
 
@@ -135,6 +153,22 @@ export function UsersListPage() {
               okText: "Reenviar",
               danger: false,
               onConfirm: () => resendInvite(user),
+            },
+          },
+        ]
+      : []),
+    // Excluir também só vale para quem nunca entrou, e nunca para si mesmo.
+    ...(hasPermission("users.delete") && user.pending_invite && user.id !== currentUser?.id
+      ? [
+          {
+            key: "delete",
+            label: "Excluir",
+            icon: <DeleteOutlined />,
+            danger: true,
+            confirm: {
+              title: "Excluir o usuário?",
+              description: `O cadastro de ${user.name} (${user.username}) será excluído, e o link do convite deixa de funcionar. Esta ação não pode ser desfeita.`,
+              onConfirm: () => handleDelete(user),
             },
           },
         ]

@@ -61,6 +61,11 @@ export function isForbiddenError(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 403;
 }
 
+// 409 = o estado do registro mudou e a ação não vale mais (ex.: excluir um usuário que já entrou).
+export function isConflictError(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 409;
+}
+
 // 404 = o recurso simplesmente não existe ainda (ex.: empresa sem
 // Configuração Fiscal cadastrada) — não é erro de verdade, é um estado
 // "vazio" que a tela deve tratar como formulário de criação, não mostrar

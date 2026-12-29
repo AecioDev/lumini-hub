@@ -15,6 +15,9 @@ import (
 // ErrInviteNotAllowed: o convite só pode ser reenviado a um usuário ativo que ainda não entrou no sistema.
 var ErrInviteNotAllowed = errors.New("o convite só pode ser reenviado a um usuário ativo que ainda não entrou no sistema")
 
+// ErrUserHasLoggedIn: quem já entrou no sistema não é excluído, só desativado.
+var ErrUserHasLoggedIn = errors.New("Este usuário já entrou no sistema e não pode ser excluído. Desative o cadastro.")
+
 // UserMailer manda ao usuário os e-mails do cadastro (implementado por PasswordResetService): o convite, com o link
 // para ele criar a senha, ou os dados de acesso de quem foi cadastrado com senha inicial. O envio é em segundo plano
 // e a falha dele chega a onFailure. O erro devolvido pelo IssueInvite é o da geração do link, feita na hora.
@@ -161,6 +164,31 @@ func (s *UserService) isHiddenFromRequester(user *domain.User, requesterRole str
 	return user.RoleID == developerRole.ID, nil
 }
 
+// hiddenRoleID devolve o ID do perfil que o requisitante não pode ver (0 se não houver). Serve para conferir o
+// usuário dentro de uma transação sem abrir outra conexão.
+func (s *UserService) hiddenRoleID(requesterRole string) (uint, error) {
+	if requesterRole == utils.RoleDeveloper {
+		return 0, nil
+	}
+	developerRole, err := s.roleRepo.FindByName(utils.RoleDeveloper)
+	if err != nil || developerRole == nil {
+		return 0, err
+	}
+	return developerRole.ID, nil
+}
+
+// lockVisibleUser trava o usuário na transação; inexistente, excluído ou oculto é utils.ErrNotFound.
+func lockVisibleUser(tx repository.UserRepository, id, hiddenRole uint) (*domain.User, error) {
+	user, err := tx.LockByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil || (hiddenRole != 0 && user.RoleID == hiddenRole) {
+		return nil, utils.ErrNotFound
+	}
+	return user, nil
+}
+
 // unusablePasswordHash gera o hash de uma senha aleatória que ninguém conhece: o usuário convidado só entra
 // depois de definir a própria senha pelo link do convite.
 func unusablePasswordHash() (string, error) {
@@ -177,6 +205,7 @@ func unusablePasswordHash() (string, error) {
 // uma notificação.
 func (s *UserService) CreateUser(req domain.CreateUserRequest, requesterRole, requesterName string, requesterID uint) (*domain.ApiUser, error) {
 	// Validar dados
+	req.Normalize()
 	if err := s.validator.ValidateForCreation(req); err != nil {
 		return nil, err
 	}
@@ -210,7 +239,21 @@ func (s *UserService) CreateUser(req domain.CreateUserRequest, requesterRole, re
 		MustChangePassword: req.MustChangePassword && !req.SendInvite,
 	}
 
-	if err := s.userRepo.Create(&user); err != nil {
+	// A conferência de nome e e-mail em uso é refeita em fila, junto com a gravação (cadastros simultâneos).
+	err = s.userRepo.Transaction(func(tx repository.UserRepository) error {
+		if err := tx.LockIdentities(); err != nil {
+			return err
+		}
+		var errs validator.ValidationErrors
+		if err := validator.CheckNewIdentity(tx, req, &errs); err != nil {
+			return err
+		}
+		if errs.HasErrors() {
+			return errs
+		}
+		return tx.Create(&user)
+	})
+	if err != nil {
 		return nil, err
 	}
 
@@ -267,6 +310,9 @@ func (s *UserService) ResendInvite(id uint, requesterRole, requesterName string,
 	}
 
 	if err := s.mailer.IssueInvite(*user, requesterName, s.emailFailureHandler(requesterID, *user, "")); err != nil {
+		if errors.Is(err, utils.ErrNotFound) {
+			return err // excluído nesse meio tempo: não há o que avisar
+		}
 		// O erro pode ser do banco: o texto dele não vai para a notificação.
 		s.notifyEmailFailure(requesterID, *user, "não foi possível gerar o convite")
 		return err
@@ -277,62 +323,77 @@ func (s *UserService) ResendInvite(id uint, requesterRole, requesterName string,
 // UpdateUser atualiza um usuário existente
 func (s *UserService) UpdateUser(id uint, req domain.UpdateUserRequest, requesterRole string) (*domain.ApiUser, error) {
 	// Validar dados
+	req.Normalize()
 	if err := s.validator.ValidateForUpdate(id, req); err != nil {
 		return nil, err
 	}
 
-	// Buscar usuário
-	user, err := s.userRepo.FindByID(id)
-	if err != nil {
-		return nil, err
-	}
-	if user == nil {
-		return nil, utils.ErrNotFound
-	}
-	if hidden, err := s.isHiddenFromRequester(user, requesterRole); err != nil {
-		return nil, err
-	} else if hidden {
-		return nil, utils.ErrNotFound
-	}
 	if req.RoleID != 0 {
 		if err := s.guardDeveloperRoleAssignment(req.RoleID, requesterRole); err != nil {
 			return nil, err
 		}
 	}
-
-	// Atualizar campos
-	if req.Name != "" {
-		user.Name = req.Name
-	}
-	if req.Email != "" {
-		user.Email = req.Email
-	}
-	if req.Phone != "" {
-		user.Phone = req.Phone
+	hiddenRole, err := s.hiddenRoleID(requesterRole)
+	if err != nil {
+		return nil, err
 	}
 
+	// Com a linha travada: "nunca entrou" vale no momento da gravação, e um usuário excluído nesse meio tempo não
+	// é regravado.
+	var user *domain.User
 	roleChanged := false
-	if req.RoleID != 0 && req.RoleID != user.RoleID {
-		user.RoleID = req.RoleID
-		roleChanged = true
-	}
+	err = s.userRepo.Transaction(func(tx repository.UserRepository) error {
+		if err := tx.LockIdentities(); err != nil {
+			return err
+		}
+		var err error
+		if user, err = lockVisibleUser(tx, id, hiddenRole); err != nil {
+			return err
+		}
+		var errs validator.ValidationErrors
+		if err := validator.CheckIdentityChange(tx, user, req, &errs); err != nil {
+			return err
+		}
+		if errs.HasErrors() {
+			return errs
+		}
 
-	if req.IsActive != nil {
-		user.IsActive = *req.IsActive
-	}
+		// Atualizar campos
+		if req.Username != "" {
+			user.Username = req.Username
+		}
+		if req.Name != "" {
+			user.Name = req.Name
+		}
+		if req.Email != "" {
+			user.Email = req.Email
+		}
+		if req.Phone != "" {
+			user.Phone = req.Phone
+		}
 
-	// Sempre atribui (não "if != nil, então mexe") — CompanyID é *uint
-	// porque o valor de negócio nulo é "usuário master, sem empresa
-	// vinculada", não "campo não enviado". O formulário do frontend sempre
-	// manda o estado atual do Select, incluindo null explícito quando o
-	// usuário limpa pra virar master — se essa atribuição fosse condicional
-	// a `!= nil`, nunca daria pra desvincular a empresa de um usuário depois
-	// de vinculada (achado testando: usuário limpava o Select, salvava, e a
-	// empresa continuava lá).
-	user.CompanyID = req.CompanyID
+		if req.RoleID != 0 && req.RoleID != user.RoleID {
+			user.RoleID = req.RoleID
+			roleChanged = true
+		}
 
-	// Salvar alterações
-	if err := s.userRepo.Update(user); err != nil {
+		if req.IsActive != nil {
+			user.IsActive = *req.IsActive
+		}
+
+		// Sempre atribui (não "if != nil, então mexe") — CompanyID é *uint
+		// porque o valor de negócio nulo é "usuário master, sem empresa
+		// vinculada", não "campo não enviado". O formulário do frontend sempre
+		// manda o estado atual do Select, incluindo null explícito quando o
+		// usuário limpa pra virar master — se essa atribuição fosse condicional
+		// a `!= nil`, nunca daria pra desvincular a empresa de um usuário depois
+		// de vinculada (achado testando: usuário limpava o Select, salvava, e a
+		// empresa continuava lá).
+		user.CompanyID = req.CompanyID
+
+		return tx.Update(user)
+	})
+	if err != nil {
 		return nil, err
 	}
 
@@ -391,31 +452,28 @@ func (s *UserService) ChangePassword(id uint, currentPassword, newPassword strin
 	}
 
 	// Atualizar senha. Quando o próprio usuário troca a senha, a troca obrigatória (se havia) está cumprida.
-	user.PasswordHash = passwordHash
-	if !isAdmin {
-		user.MustChangePassword = false
-	}
-	return s.userRepo.Update(user)
+	return s.userRepo.UpdatePassword(user.ID, passwordHash, !isAdmin)
 }
 
-// DeleteUser exclui um usuário (soft delete)
+// DeleteUser exclui (soft delete) um usuário que nunca entrou no sistema e invalida os links abertos dele.
 func (s *UserService) DeleteUser(id uint, requesterRole string) error {
-	// Verificar se o usuário existe
-	user, err := s.userRepo.FindByID(id)
+	hiddenRole, err := s.hiddenRoleID(requesterRole)
 	if err != nil {
 		return err
 	}
-	if user == nil {
-		return utils.ErrNotFound
-	}
-	if hidden, err := s.isHiddenFromRequester(user, requesterRole); err != nil {
-		return err
-	} else if hidden {
-		return utils.ErrNotFound
-	}
-
-	// Excluir usuário
-	return s.userRepo.Delete(id)
+	return s.userRepo.Transaction(func(tx repository.UserRepository) error {
+		user, err := lockVisibleUser(tx, id, hiddenRole)
+		if err != nil {
+			return err
+		}
+		if user.LastLogin != nil {
+			return ErrUserHasLoggedIn
+		}
+		if err := tx.Delete(id); err != nil {
+			return err
+		}
+		return tx.CloseOpenTokens(id)
+	})
 }
 
 // UpdateUserPermissions atualiza as permissões diretas de um usuário
