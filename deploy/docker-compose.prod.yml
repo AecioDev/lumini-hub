@@ -3,6 +3,8 @@
 # Só o "web" (Caddy) expõe portas. Postgres e serviços ficam na rede interna.
 x-backend-env: &backend-env
   APP_ENV: ${APP_ENV:-staging}
+  # Cookies de login com Secure (só com HTTPS). Vazio: true apenas com APP_ENV=production.
+  COOKIE_SECURE: ${COOKIE_SECURE:-}
   DB_HOST: postgres
   DB_PORT: "5432"
   DB_USER: ${DB_USER:-postgres}

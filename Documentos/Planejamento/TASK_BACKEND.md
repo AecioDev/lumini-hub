@@ -1,85 +1,108 @@
-# Tarefa de backend: quem cadastrou e quem alterou
+# Tarefa de deploy: cache dos arquivos no navegador e HTTPS na VM
 
 - **Sprint:** 2
-- **Situação:** Concluída (rodada 2)
-- **ID:** CFG-070
+- **Situação:** Aguardando teste do usuário (rodada 2)
+- **ID:** CFG-075 (Parte 1, aprovada) e CFG-043 (Parte 2)
 - **Escrita em:** 29/12/2026
-- **Área:** `Backend/`, mais `.claude/rules/` e `GEMINI.md`
-- **Depende de:** nada. A tela é a `TASK_FRONTEND.md`, feita ao mesmo tempo com o contrato abaixo. Sem mudança de banco.
+- **Área:** `deploy/`, `.dockerignore`, `Backend/common/config` e `api.auth` (só os cookies)
+- **Depende de:** CFG-074 (telas carregadas só quando abertas). Sem mudança de banco, de backend nem de tela.
 
 ## Objetivo
 
-Dar à tela o que falta para mostrar "Cadastrado por" e "Última alteração por" em Clientes, Fornecedores e Empresas, e o histórico de um registro na Auditoria.
+O navegador guarda os arquivos das telas e não os baixa de novo, e sempre confere se há uma versão nova do sistema.
 
 ## Situação atual
 
-- `GET /customers/:id`, `/suppliers/:id` e `/companies/:id` devolvem `created_by` e `updated_by` só com o `id` preenchido, mais `created_at` e `updated_at`.
-- Os nomes ficam no `api.auth`, e os serviços não fazem join entre si.
-- O filtro da Auditoria não aceita o número do registro. No cadastro (`POST`), o log fica com `entity_id` vazio, porque a rota não tem `:id`.
-- Trocar ou remover o logo da empresa não grava `updated_by`.
-
-## Contrato (vale para as duas tarefas)
-
-**`GET /api/users/names?ids=3,5`** (novo, no `api.auth`): exige só estar logado, sem `users.view`. Devolve em `data` a lista `[{ "id": 3, "name": "Maria da Silva", "deleted": false }]`.
-- De 1 a 100 IDs, inteiros positivos; repetidos contam uma vez. Fora disso, 400.
-- Usuário excluído também vem, com `deleted: true`. ID inexistente fica fora da lista, sem erro.
-- Usuário do perfil DEVELOP, para quem não é DEVELOP: `name` é "Suporte do sistema" e `deleted` é `false`.
-- Nunca devolve nome de usuário, e-mail, perfil nem outro dado.
-
-**`POST /api/audit-logs/filter`**: aceita `entity_id` (opcional, texto só com dígitos, até 20), que exige `entity_type`; sem ele, 400. Traz as alterações, a exclusão e o **cadastro** daquele registro.
-
-Os três `GET /:id` continuam com o formato de hoje: a tela usa o `id` de `created_by` e `updated_by`.
+- O Caddy entrega o frontend sem `Cache-Control`: cada navegador decide sozinho o que guardar.
+- Os arquivos em `/assets/` têm hash no nome, que muda a cada versão. O `index.html` e o `favicon.svg` têm nome fixo.
+- Um arquivo que não existe em `/assets/` recebe o `index.html` com status 200, por causa do `try_files`. Com cache longo, essa resposta errada ficaria guardada.
 
 ## Decisões fechadas
 
-1. O `LoggerMiddleware` passa a gravar o `entity_id` também no cadastro, com o `id` da `data` da resposta. Vale mesmo quando o conteúdo é grande e só a lista de campos é guardada.
-2. Para os cadastros já gravados sem `entity_id`, o filtro também procura o `id` em `details.after`. SQL só com parâmetros.
-3. A comparação do registro é exata: 1 não traz 12.
-4. A regra que esconde de quem não é DEVELOP o que o DEVELOP fez continua valendo no filtro novo.
-5. Trocar ou remover o logo da empresa grava `updated_by`. Contatos e endereços são salvos com o cliente ou fornecedor, então já contam.
-6. `updated_by` continua ausente enquanto o registro nunca foi alterado.
+1. **`/assets/*` existente:** `Cache-Control: public, max-age=31536000, immutable`.
+2. **`/assets/*` inexistente:** 404 de verdade, sem cache longo e sem devolver o `index.html`. A recarga automática do CFG-074 continua funcionando com o 404.
+3. **`index.html`, em qualquer endereço de tela** (`/`, `/customers`, `/settings/users/3/edit`): `Cache-Control: no-cache`, que guarda mas confere antes de usar.
+4. **Outros arquivos de nome fixo** (`favicon.svg`): também `no-cache`.
+5. `/api/*` e `/swagger/*` não mudam: o Caddy não acrescenta nem altera cache neles.
+6. O `encode gzip` e o `SITE_ADDRESS` continuam como estão.
+7. `deploy/README.md`: uma nota curta sobre o cache e como conferi-lo com `curl -I`.
 
 ## Fica de fora
 
-Outros cadastros (usuários, perfis, cidades), configurações fiscais e de e-mail da empresa, chamada entre serviços para buscar nomes, e mudar a auditoria de contas de acesso.
+Mudar compressão, HTTPS (CFG-043), service worker e cache das respostas da API.
 
 ## Critérios de aceite
 
-1. Contrato atendido, inclusive os 400, usuário excluído, inexistente e DEVELOP.
-2. O histórico de um cliente, um fornecedor e uma empresa traz cadastro, alterações e exclusão, para registros novos e antigos, e nada de outro registro ou de outro tipo.
-3. Sem `audit.view`, o histórico continua dando 403. Sem login, a rota de nomes dá 401.
-4. Trocar o logo registra quem trocou.
-5. Swagger regerado; `auditoria.md`, a regra da área da rota nova e o `GEMINI.md` em dia (este abaixo de 24.000 bytes).
+1. `caddy validate` aceita o arquivo, sem avisos novos.
+2. Decisões 1 a 5 conferidas com `curl` na imagem de verdade (`Dockerfile.frontend`), inclusive uma tela aberta direto pelo endereço.
+3. Segunda visita ao `index.html` sem versão nova: 304. Depois de trocar o `index.html`: 200 com o conteúdo novo.
 
 ## Divisão dos testes (para não repetir)
 
-- **Executor:** `go build work`, `go vet work`, `go test work` sem banco e testes automáticos das decisões (os de banco seguem o padrão do projeto).
-- **Revisor:** critérios 1 a 4, com Postgres descartável.
-- **Usuário:** o roteiro na tela.
+- **Executor:** critérios 1 a 3, em container.
+- **PO:** leitura do arquivo e dos resultados, sem Revisor, por ser pequena.
+- **Usuário:** na VM, depois de atualizá-la.
+
+# Parte 2: HTTPS na VM de teste (CFG-043)
+
+O CFG-075, acima, está aprovado e só espera o teste na VM. As duas partes vão para a VM na mesma atualização.
+
+## Objetivo
+
+O sistema abre em HTTPS por um domínio, com os cookies de login protegidos, e a VM de teste continua identificada como **Teste**.
+
+## Situação atual
+
+- O Caddy já emite o certificado sozinho quando `SITE_ADDRESS` é um domínio, e o compose já publica 80 e 443 e guarda o `/data`.
+- Os cookies só ganham `Secure` com `APP_ENV=production` (seis pontos em `api.auth/internal/handlers/auth.go`). Esse valor também aparece na barra de status, então a VM de teste se apresentaria como produção.
+- No `deploy/.env.example`, as variáveis vazias têm comentário na mesma linha (`JWT_SECRET=   # openssl...`): sem preencher, o valor vira o próprio comentário e passa pela exigência do compose.
+- `deploy/.env` e `deploy/backup-config/` vão no contexto enviado ao Docker.
+
+## Decisões fechadas
+
+1. **Variável nova `COOKIE_SECURE`** (`true`/`false`), lida no `common/config`. Ausente ou vazia: vale o de hoje (`true` só com `APP_ENV=production`). Valor inválido: o serviço não sobe, com mensagem clara, como as outras booleanas. Os seis pontos do `auth.go` passam a usar esse valor único.
+2. `docker-compose.prod.yml` repassa `COOKIE_SECURE` aos serviços, sem obrigar a preencher. `Backend/.env.example` e `deploy/.env.example` a explicam em uma ou duas linhas.
+3. `deploy/.env.example`: nenhuma variável com comentário na mesma linha; os comentários vão para a linha de cima.
+4. `.dockerignore`: excluir `.env` e `.env.*` de qualquer pasta (mantendo os `.env.example`) e `deploy/backup-config`.
+5. `deploy/README.md`, seção "HTTP, domínio e HTTPS": passo a passo para ligar (domínio apontando para a VM, `SITE_ADDRESS`, `CORS_ALLOWED_ORIGINS` com `https://`, `COOKIE_SECURE=true`; `APP_ENV` fica `staging` no teste e `production` em produção), acertar o **Endereço do sistema** na tela E-mail do sistema, conferir (`curl -I` e log do `web`), o que fazer se o certificado não sair, e como voltar ao HTTP. Avisar que o acesso pelo IP deixa de abrir o sistema e que `COOKIE_SECURE=true` em HTTP impede o login. Corrigir o que o README e os comentários dizem hoje sobre `APP_ENV=production` ser necessário.
+6. O domínio real, o IP e o nome do servidor **não** entram em nenhum arquivo do repositório: usar `seu-dominio`.
+
+## Fica de fora
+
+HSTS, HTTP/3, redirecionar o IP para o domínio, domínio próprio e domínio por cliente (MT-001), alterações no banco e nas telas.
+
+## Critérios de aceite
+
+1. Testes automáticos: `COOKIE_SECURE` ausente, vazia, `true`, `false` e inválida, com `APP_ENV` `staging` e `production`; e um teste do `auth.go` que confere o `Secure` no `Set-Cookie`.
+2. `docker compose config` válido, com e sem `COOKIE_SECURE`; com o `.env.example` sem preencher, o compose recusa subir por falta das variáveis obrigatórias.
+3. Em container, com `SITE_ADDRESS=localhost` (certificado interno do Caddy): HTTPS responde, HTTP redireciona para HTTPS, e os cabeçalhos de cache do CFG-075 continuam iguais em HTTPS.
+4. As imagens de backend e frontend continuam construindo com o novo `.dockerignore`.
+
+## Divisão dos testes
+
+- **Executor:** critérios 1 a 4.
+- **PO:** leitura do código e dos resultados, sem Revisor, por ser pequena.
+- **Usuário:** na VM, junto com o CFG-075.
 
 ## Andamento
 
 ### Resumo Executor: rodada 1 (29/12/2026)
-- **Feito:** contrato inteiro. `GET /users/names`; `entity_id` no `POST /audit-logs/filter` (inclui cadastros antigos, só pela ação `POST /api/<tipo>` sem `entity_id`); `entity_id` gravado no cadastro (rota sem `:`); logo grava `updated_by`. `required_with` passou a responder "campo obrigatório" (`common/utils/response_validation.go`).
-- **Arquivos alterados:** `common/middlewares/logger.go`, `common/utils/response_validation.go`; `api.auth`: `domain/audit_log.go`, `domain/user_names.go` (novo), `handlers/users.go`, `routes/routes.go`, `service/{audit_log,user}_service.go`, `repository/{audit_log,user}_repository.go`; `api.core`: `handlers/companies.go`, `service/company_service.go`; Swagger; testes; `.claude/rules/{auditoria,rbac-sessao}.md`, `GEMINI.md`.
-- **Validação:** `go build work`, `go vet work` e `go test work` (sem `TEST_DATABASE_URL`) passaram; Swagger regerado.
-- **Não verificado / avisos:** nada rodou contra Postgres. Dependem dele: `repository/record_history_repository_test.go` (`TestAuditLogHistoricoDeUmRegistro`, `TestUserFindNamesByIDs`) e os de logo em `company_service_test.go` (inclusive `TestEmpresa_LogoRegistraQuemAlterou`). Sem teste automático do 403 sem `audit.view` (rota não mudou). Cadastro antigo cujo conteúdo passou de 32 KB (só lista de campos) não tem o número e não aparece no histórico; resposta acima de 256 KB continua sem conteúdo e sem `entity_id`.
+- **Feito:** `/assets/*` existente com cache de um ano; inexistente responde 404; `index.html` (qualquer tela) e `favicon.svg` com `no-cache`; `/api` e `/swagger` intocados; nota no `deploy/README.md`.
+- **Arquivos alterados:** `deploy/Caddyfile`, `deploy/README.md`, `PROXIMA_VERSAO.md`, `BACKLOG.md`.
+- **Validação (imagem do `Dockerfile.frontend`, em container):** `caddy validate` válido, com o mesmo único aviso do arquivo original (só porta HTTP). `curl`: critério 2 conferido (assets 200 com `immutable`; inexistente 404 sem `Cache-Control`; `/`, `/index.html`, `/customers`, `/settings/users/3/edit` e `favicon.svg` com `no-cache`; `Cache-Control` do gateway simulado preservado e nada acrescentado quando ele não manda; `gzip` ativo). Critério 3: 304 na revisita e 200 com o conteúdo novo após trocar o `index.html`. Containers, rede e imagem de teste removidos.
+- **Não verificado / avisos:** VM, HTTPS com domínio, navegador e a recarga do CFG-074 com o 404 (só o status foi conferido). O `index.html` é pequeno demais para o `gzip` (como antes).
 
-### Resumo Revisor: rodada 1 (29/12/2026): CORREÇÕES
-- **Conferido:** diff e arquivos novos; testes com Postgres 16 descartável (`common` passou; `api.auth` 1 falha, R1.1; `api.core` 2 falhas fora desta tarefa); critérios 1 a 4 com os serviços atrás do gateway: atendidos. Logo, mensagem de validação e `entity_id` em `POST` que não é cadastro: sem problema que peça correção.
-- **R1.1** (média) `api.auth/internal/repository/record_history_repository_test.go:22`: `TestAuditLogHistoricoDeUmRegistro` falha com banco (`relation "users" does not exist`), porque o filtro que esconde o DEVELOP lê `users` e `roles` e o teste só migra `SystemLog` → migrar também `Permission`, `Role` e `User`. Com essa mudança, aplicada só em cópia temporária, o teste passa.
-- **Para o PO (fora desta tarefa):** `TestCliente_RegrasDepoisDasMigracoes` e `TestFornecedor_RegrasDepoisDasMigracoes` falham na migração `0006_cfg088` (`column "deleted_at" does not exist`); ela e esses testes não mudaram nesta tarefa (a 0006 é do commit `5aff1c3`).
-- **Observações (sem ação):** `POST /cities` de cidade já existente gera registro de cadastro com o número dela (o registro já existia antes; só ganhou o `entity_id`). Filtro por registro com 200 mil linhas (40 mil do mesmo tipo): 130 a 280 ms pela API; usa o índice de `entity_type` e filtra o resto. Se o volume crescer muito, um índice `(entity_type, entity_id)` ajuda (mudança de banco, fora desta tarefa).
-
-### Correções do PO: rodada 1 (29/12/2026)
-- **P1.1** `api.core/internal/service/testhelpers_test.go:36`: a tabela `users` reduzida dos testes não tem `username`, `email` e `deleted_at`, e a migração `0006` (CFG-088) falha em `TestCliente_RegrasDepoisDasMigracoes` e `TestFornecedor_RegrasDepoisDasMigracoes`. Esperado: incluir as três colunas, sem mudar a migração. Só afeta os testes: o banco real sempre tem essas colunas.
+### Resumo PO: rodada 1 (29/12/2026): LIBERADA PARA TESTE NA VM
+- Configuração lida pelo PO, sem Revisor, por ser pequena. Os critérios 1 a 3 foram conferidos pelo Executor em container; falta a VM.
+- Para o CFG-043: incluir `deploy/.env` e `deploy/backup-config/` no `.dockerignore`. Hoje eles vão no contexto enviado ao Docker, mas não entram em nenhuma imagem.
 
 ### Resumo Executor: rodada 2 (29/12/2026)
-- **R1.1** e **P1.1:** corrigidos só nos testes (migra `Permission`/`Role`/`User`; `users` reduzida ganhou `username`, `email` e `deleted_at`). `go vet` e `go test` dos dois pacotes passaram sem banco.
+- **Feito (CFG-043):** variável `COOKIE_SECURE` no `common/config` (vazia ou ausente: `true` só com `APP_ENV=production`; inválida: o serviço não sobe), usada nos seis pontos do `auth.go`; repassada no compose; `.env.example` sem comentário na mesma linha; `.dockerignore` exclui `.env`, `.env.*` (menos os `.env.example`) e `deploy/backup-config`; passo a passo de HTTPS no `deploy/README.md`. Parte 1 preservada.
+- **Arquivos alterados:** `Backend/common/config/config.go` e `config_cookie_test.go` (novo); `api.auth/internal/handlers/auth.go` e `auth_cookie_test.go` (novo); `Backend/.env.example`; `deploy/docker-compose.prod.yml`, `.env.example`, `README.md`; `.dockerignore`; `PROXIMA_VERSAO.md`, `BACKLOG.md`.
+- **Validação** (em cópia do repositório sem os `.env`): critério 1: `go build work` e os testes de `common/config` e `api.auth/internal/handlers` passam. Critério 2: `compose config` válido com e sem a variável; com o `.env.example` sem preencher, recusa por falta das obrigatórias. Critério 3 (`SITE_ADDRESS=localhost`): certificado interno emitido, HTTP responde 308 para HTTPS, cabeçalhos de cache iguais aos do CFG-075 em HTTPS, 404 no asset inexistente e 304 na revisita. Critério 4: imagem do frontend e as quatro do backend constroem. `caddy validate` válido.
+- **Não verificado / avisos:** o teste do `Set-Cookie` cobre o logout (dois dos seis pontos); login e renovação precisam de banco e foram conferidos só no código. A exclusão dos arquivos pelo `.dockerignore` não foi testada na prática (o modo automático bloqueou o teste com arquivos fictícios). Domínio real, certificado público, navegador e VM não testados. Pelo IP em HTTP, o Caddy responde 308 para `https://IP`, que falha.
 
-### Resumo PO: rodada 2 (29/12/2026): LIBERADA PARA TESTE
-- R1.1 e P1.1 conferidos pelo PO: `go test` de `common`, `api.auth` e `api.core` com Postgres descartável, tudo passando.
-- Aceito: cadastro antigo com mais de 32 KB não aparece no histórico do registro.
-
-### Resumo PO: rodada 2 (29/12/2026): CONCLUÍDA
-- Testada e aprovada pelo usuário em 29/12/2026, no computador e no celular.
+### Resumo PO: rodada 2 (29/12/2026): LIBERADA PARA TESTE NA VM
+- Alterações lidas pelo PO, sem Revisor, por serem pequenas; testes do `common` e do `api.auth` rodados de novo, sem banco, e aprovados.
+- Conferidos só na leitura: o `Secure` nos cookies do login e da renovação (o teste automático cobre a saída) e a exclusão dos `.env` pelo `.dockerignore`. O cookie do login é conferido pelo usuário na VM.
+- Falta: domínio real, certificado público e navegador, na VM.

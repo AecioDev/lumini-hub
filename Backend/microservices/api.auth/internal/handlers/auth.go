@@ -82,7 +82,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		int(accessTokenDuration.Seconds()),
 		"/",
 		"",
-		h.cfg.App.Env == "production",
+		h.cfg.Security.CookieSecure,
 		true,
 	)
 
@@ -92,7 +92,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		int(refreshTokenDuration.Seconds()),
 		"/",
 		"",
-		h.cfg.App.Env == "production",
+		h.cfg.Security.CookieSecure,
 		true,
 	)
 
@@ -138,7 +138,7 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 		response.AccessToken,
 		int(accessTokenDuration.Seconds()),
 		"/", "",
-		h.cfg.App.Env == "production",
+		h.cfg.Security.CookieSecure,
 		true,
 	)
 
@@ -147,7 +147,7 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 		response.RefreshToken,
 		int(refreshTokenDuration.Seconds()),
 		"/", "",
-		h.cfg.App.Env == "production",
+		h.cfg.Security.CookieSecure,
 		true,
 	)
 
@@ -169,8 +169,8 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 // @Security     ApiKeyAuth
 func (h *AuthHandler) Logout(c *gin.Context) {
 	start := time.Now()
-	c.SetCookie("access_token", "", -1, "/", "", h.cfg.App.Env == "production", true)
-	c.SetCookie("refresh_token", "", -1, "/", "", h.cfg.App.Env == "production", true)
+	c.SetCookie("access_token", "", -1, "/", "", h.cfg.Security.CookieSecure, true)
+	c.SetCookie("refresh_token", "", -1, "/", "", h.cfg.Security.CookieSecure, true)
 
 	utils.SuccessResponse(c, http.StatusOK, "Logout realizado com sucesso", nil, nil)
 	// userID e username vêm do AuthMiddleware: são os da sessão.

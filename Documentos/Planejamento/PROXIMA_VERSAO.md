@@ -8,6 +8,8 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Mudanças que afetam o banco ou a configuração do servidor
 
+- **CFG-043** (deploy e backend, aguardando teste na VM): o sistema passa a poder abrir em HTTPS por um domínio, sem mudança de banco. Variável nova `COOKIE_SECURE` (`true`/`false`; vazia vale `true` só com `APP_ENV=production`), repassada no `docker-compose.prod.yml`. Para ligar, no `deploy/.env`: `SITE_ADDRESS` com o domínio, `CORS_ALLOWED_ORIGINS` com `https://` e `COOKIE_SECURE=true` (o `APP_ENV` não muda), e acertar o **Endereço do sistema** na tela E-mail do sistema. Passo a passo em "HTTP, domínio e HTTPS" no `deploy/README.md`.
+
 - **CFG-087** (backend e frontend, testado em 28/12/2026): **esta versão tem mudança de banco**: tabela nova `notifications` (a versão do banco sobe no release). Criada sozinha no boot com `DB_AUTO_MIGRATE` ligado; sem configuração nova.
 
 - **CFG-088** (backend e frontend, testado em 28/12/2026): **tem mudança de banco**: o nome de usuário e o e-mail passam a ser únicos só entre os usuários não excluídos (migração `0006`, aplicada no boot; a versão do banco sobe no release). Sem configuração nova.
@@ -17,6 +19,8 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 - **CFG-076** (backend, testado em 28/12/2026): limite de conexões com o banco, por serviço, sem mudança de banco. Variáveis opcionais `DB_MAX_OPEN_CONNS` (20), `DB_MAX_IDLE_CONNS` (5), `DB_CONN_MAX_LIFETIME_MIN` (30) e `DB_CONN_MAX_IDLE_MIN` (5), repassadas no `docker-compose.prod.yml`; nenhum `.env` precisa mudar.
 
 ## Novidades e melhorias
+
+- **CFG-075** (deploy, aguardando teste na VM): o navegador guarda os arquivos das telas e não os baixa de novo, e sempre confere se há versão nova; arquivo inexistente em `/assets/` passa a responder 404. Sem mudança de banco nem de configuração (basta recompilar a imagem na atualização).
 
 - **CFG-070** (backend e frontend, testado em 29/12/2026): Clientes, Fornecedores e Empresas mostram quem cadastrou e quem fez a última alteração, com data e hora, e um atalho para o histórico do registro na Auditoria (para quem pode vê-la). Sem mudança de banco nem de configuração.
 

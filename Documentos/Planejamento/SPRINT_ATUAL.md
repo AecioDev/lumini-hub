@@ -11,7 +11,7 @@
 | ID | Item | Deploy | Backend | Frontend | Teste do usuário |
 |---|---|---|---|---|---|
 | CFG-071 | Backup diário criptografado, com restauração testada | Concluído | Não tem | Não tem | Testado na VM em 28 e 29/12/2026: cópia, restauração, aviso de falha e cópia automática das 3h. Tarefa no commit `2caf8d6` |
-| CFG-043 | HTTPS na VM de teste. O domínio próprio depende dos sócios | A fazer | Não tem | Não tem | Pendente |
+| CFG-043 | HTTPS na VM de teste, com endereço gratuito (DuckDNS) até sair o domínio próprio | Aprovado na rodada 2 | Aprovado na rodada 2 | Não tem | Pendente, na VM |
 | CFG-072 | Registro de login, falha de login e saída na Auditoria | Não tem | Concluído | Concluído | Testado em 28/12/2026; IP a conferir na VM |
 | CFG-073 | Teto de 100 registros por página | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
 | CFG-076 | Limite de conexões com o banco | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
@@ -21,7 +21,7 @@
 | CFG-088 | Corrigir ou excluir um usuário que nunca entrou | Não tem | Concluído | Concluído | Testado em 28/12/2026 |
 | CFG-074 | Carregar cada tela só quando aberta | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular. A recarga após publicar não precisa de teste agora: ninguém usa o sistema ainda |
 | CFG-078 | Ícones do menu dentro do sistema | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular |
-| CFG-075 | Cache dos arquivos no navegador | A fazer | Não tem | Não tem | Pendente |
+| CFG-075 | Cache dos arquivos no navegador | Aprovado na rodada 1 | Não tem | Não tem | Pendente |
 | CFG-070 | Quem cadastrou e quem alterou, com atalho para a Auditoria | Não tem | Concluído | Concluído | Testado em 29/12/2026, no computador e no celular |
 
 ## Critério de corte

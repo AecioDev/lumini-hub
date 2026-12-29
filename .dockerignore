@@ -1,5 +1,8 @@
 **/node_modules
 Frontend/dist
 Backend/bin
-Backend/.env
+**/.env
+**/.env.*
+!**/.env.example
+deploy/backup-config
 .git

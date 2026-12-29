@@ -205,10 +205,67 @@ Com a flag desligada, cada serviço também **confere a versão do banco** (tabe
 
 ## HTTP, domínio e HTTPS
 
-Sem domínio, o acesso é por IP em HTTP (`SITE_ADDRESS=:80`, `APP_ENV=staging`). Os cookies de login só
-ganham o atributo `Secure` com `APP_ENV=production`, o que exige HTTPS. Com um domínio apontando para a
-VM, troque `SITE_ADDRESS` pelo domínio (o Caddy emite o certificado sozinho), ajuste
-`CORS_ALLOWED_ORIGINS` para `https://seu-dominio` e use `APP_ENV=production`.
+Sem domínio, o acesso é por IP em HTTP (`SITE_ADDRESS=:80`, `COOKIE_SECURE` vazio e `APP_ENV=staging`).
+Com um domínio, o Caddy emite o certificado sozinho e redireciona o HTTP para o HTTPS.
+
+Quem decide o atributo `Secure` dos cookies de login é o `COOKIE_SECURE`, e não é preciso mudar o
+`APP_ENV`: ele continua `staging` no servidor de testes (é o que identifica o ambiente como **Teste**) e
+`production` em produção. Com o `COOKIE_SECURE` vazio, os cookies só são `Secure` com `APP_ENV=production`.
+
+### Ligar o HTTPS
+
+1. Aponte o domínio para o IP público da VM (registro A) e confira se já resolve: `nslookup seu-dominio`.
+2. Deixe as portas 80 e 443 liberadas na rede da nuvem e no firewall da VM. A 80 é necessária mesmo com
+   HTTPS.
+3. No `deploy/.env`:
+   ```
+   SITE_ADDRESS=seu-dominio
+   CORS_ALLOWED_ORIGINS=https://seu-dominio
+   COOKIE_SECURE=true
+   ```
+4. Aplique:
+   ```bash
+   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+   ```
+5. Entre pelo `https://seu-dominio` (o login é pedido de novo) e, na tela **E-mail do sistema**, troque o
+   **Endereço do sistema** para `https://seu-dominio`: é ele que vai nos links dos e-mails.
+6. Confira:
+   ```bash
+   curl -I https://seu-dominio/    # 200, sem erro de certificado
+   curl -I http://seu-dominio/     # 308, com Location em https
+   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs --tail 50 web    # "certificate obtained successfully"
+   ```
+
+A partir daí, o acesso pelo IP deixa de abrir o sistema: use o domínio. Não ligue `COOKIE_SECURE=true` (nem
+deixe `APP_ENV=production` com o `COOKIE_SECURE` vazio) num acesso por HTTP: o navegador descarta os cookies
+e o login não funciona.
+
+### Se o certificado não sair
+
+Veja o motivo no log do `web` (comando acima). As causas comuns são o domínio ainda não apontar para a VM, a
+porta 80 ou 443 fechada e o nome errado no `SITE_ADDRESS`. Corrija e reinicie só o `web`
+(`docker compose ... restart web`). Evite ficar reiniciando sem corrigir: o emissor do certificado limita as
+tentativas. O certificado fica no volume `caddy_data`; não o apague.
+
+### Voltar ao HTTP
+
+No `deploy/.env`, volte `SITE_ADDRESS=:80`, `CORS_ALLOWED_ORIGINS` para o endereço `http://` usado e
+`COOKIE_SECURE=false`, rode o mesmo `up -d --build` e acerte o **Endereço do sistema**. Acesse pelo IP: o
+navegador que já abriu o domínio pode continuar indo para o HTTPS nele.
+
+## Cache do navegador
+
+O `deploy/Caddyfile` manda o navegador guardar os arquivos de `/assets/` por um ano (o nome deles muda
+a cada versão) e conferir o `index.html` e os demais arquivos de nome fixo antes de usar, então uma versão
+nova aparece sem limpar o cache. Um arquivo que não existe em `/assets/` responde 404. Em `/api` e
+`/swagger` o Caddy não mexe no cache.
+
+Para conferir (troque o endereço pelo do sistema e o nome do arquivo por um que o `index.html` cite):
+
+```bash
+curl -I http://SEU_ENDERECO/                        # Cache-Control: no-cache
+curl -I http://SEU_ENDERECO/assets/NOME_DO_ARQUIVO  # Cache-Control: public, max-age=31536000, immutable
+```
 
 ## Notas de infraestrutura (OCI)
 

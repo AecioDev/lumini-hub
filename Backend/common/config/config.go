@@ -77,6 +77,9 @@ type SecurityConfig struct {
 	// A1 de uma empresa (ver utils.EncryptAES/DecryptAES). Gerar com
 	// `openssl rand -hex 32`.
 	CertificateEncryptionKey string
+	// CookieSecure põe o atributo Secure nos cookies de login (COOKIE_SECURE). Exige HTTPS.
+	// Ausente ou em branco vale true só com APP_ENV=production.
+	CookieSecure bool
 }
 
 // BootstrapAdminConfig armazena as credenciais do primeiro usuário ADMIN, criado
@@ -168,6 +171,10 @@ func Load() (*Config, error) {
 	// Configurações gerais da aplicação. Sem APP_ENV o ambiente fica vazio, que é o modo
 	// seguro (log do banco sem valores): esquecer a variável nunca liga o log verboso.
 	appEnv := getEnv("APP_ENV", defaultAppEnv)
+	cookieSecure, err := getEnvBool("COOKIE_SECURE", appEnv == "production")
+	if err != nil {
+		return nil, err
+	}
 
 	return &Config{
 		Server: ServerConfig{
@@ -198,6 +205,7 @@ func Load() (*Config, error) {
 		},
 		Security: SecurityConfig{
 			CertificateEncryptionKey: certificateEncryptionKey,
+			CookieSecure:             cookieSecure,
 		},
 		Services: ServicesConfig{
 			CoreURL: strings.TrimRight(getEnv("CORE_SERVICE_URL", "http://localhost:4002"), "/"),
