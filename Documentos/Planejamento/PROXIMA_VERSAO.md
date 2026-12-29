@@ -8,9 +8,11 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Mudanças que afetam o banco ou a configuração do servidor
 
-- **CFG-043** (deploy e backend, aguardando teste na VM): o sistema passa a poder abrir em HTTPS por um domínio, sem mudança de banco. Variável nova `COOKIE_SECURE` (`true`/`false`; vazia vale `true` só com `APP_ENV=production`), repassada no `docker-compose.prod.yml`. Para ligar, no `deploy/.env`: `SITE_ADDRESS` com o domínio, `CORS_ALLOWED_ORIGINS` com `https://` e `COOKIE_SECURE=true` (o `APP_ENV` não muda), e acertar o **Endereço do sistema** na tela E-mail do sistema. Passo a passo em "HTTP, domínio e HTTPS" no `deploy/README.md`.
+- **CFG-043** (deploy e backend, testado em 29/12/2026, na VM): o sistema passa a poder abrir em HTTPS por um domínio, sem mudança de banco. Variável nova `COOKIE_SECURE` (`true`/`false`; vazia vale `true` só com `APP_ENV=production`), repassada no `docker-compose.prod.yml`. Para ligar, no `deploy/.env`: `SITE_ADDRESS` com o domínio, `CORS_ALLOWED_ORIGINS` com `https://` e `COOKIE_SECURE=true` (o `APP_ENV` não muda), e acertar o **Endereço do sistema** na tela E-mail do sistema. Passo a passo em "HTTP, domínio e HTTPS" no `deploy/README.md`.
 
 - **CFG-087** (backend e frontend, testado em 28/12/2026): **esta versão tem mudança de banco**: tabela nova `notifications` (a versão do banco sobe no release). Criada sozinha no boot com `DB_AUTO_MIGRATE` ligado; sem configuração nova.
+
+- **Ao atualizar um servidor com `DB_AUTO_MIGRATE=false`**: ligar (`true`) antes de subir esta versão e desligar depois, se for o caso. Desligado, o `api-auth` e o `api-core` recusam subir com a migração `0006` pendente e o sistema responde 502 (aconteceu na VM de teste em 29/12/2026).
 
 - **CFG-088** (backend e frontend, testado em 28/12/2026): **tem mudança de banco**: o nome de usuário e o e-mail passam a ser únicos só entre os usuários não excluídos (migração `0006`, aplicada no boot; a versão do banco sobe no release). Sem configuração nova.
 
@@ -20,7 +22,7 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 ## Novidades e melhorias
 
-- **CFG-075** (deploy, aguardando teste na VM): o navegador guarda os arquivos das telas e não os baixa de novo, e sempre confere se há versão nova; arquivo inexistente em `/assets/` passa a responder 404. Sem mudança de banco nem de configuração (basta recompilar a imagem na atualização).
+- **CFG-075** (deploy, testado em 29/12/2026, na VM): o navegador guarda os arquivos das telas e não os baixa de novo, e sempre confere se há versão nova; arquivo inexistente em `/assets/` passa a responder 404. Sem mudança de banco nem de configuração (basta recompilar a imagem na atualização).
 
 - **CFG-070** (backend e frontend, testado em 29/12/2026): Clientes, Fornecedores e Empresas mostram quem cadastrou e quem fez a última alteração, com data e hora, e um atalho para o histórico do registro na Auditoria (para quem pode vê-la). Sem mudança de banco nem de configuração.
 
@@ -30,7 +32,7 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 - **CFG-087** (backend e frontend, testado em 28/12/2026): o sininho do cabeçalho mostra as notificações do usuário, com a contagem de não lidas; quem cadastra um usuário (ou reenvia o convite) é avisado quando o e-mail não sai.
 
-- **CFG-072** (backend e frontend, testado em 28/12/2026; conferir na VM se o IP gravado é o de quem acessou): a tela de Auditoria passa a mostrar as entradas, as tentativas de entrada que falharam (com o motivo) e as saídas, com data, hora e IP, e permite filtrar por elas. Sem mudança de banco nem de configuração.
+- **CFG-072** (backend e frontend, testado em 28/12/2026; IP conferido na VM em 29/12/2026): a tela de Auditoria passa a mostrar as entradas, as tentativas de entrada que falharam (com o motivo) e as saídas, com data, hora e IP, e permite filtrar por elas. Sem mudança de banco nem de configuração.
 
 - **CFG-073** (backend, testado em 28/12/2026): as listas devolvem no máximo 100 registros por vez.
 

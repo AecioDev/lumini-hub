@@ -1,7 +1,7 @@
 # Tarefa de deploy: cache dos arquivos no navegador e HTTPS na VM
 
 - **Sprint:** 2
-- **Situação:** Aguardando teste do usuário (rodada 2)
+- **Situação:** Concluída
 - **ID:** CFG-075 (Parte 1, aprovada) e CFG-043 (Parte 2)
 - **Escrita em:** 29/12/2026
 - **Área:** `deploy/`, `.dockerignore`, `Backend/common/config` e `api.auth` (só os cookies)
@@ -106,3 +106,8 @@ HSTS, HTTP/3, redirecionar o IP para o domínio, domínio próprio e domínio po
 - Alterações lidas pelo PO, sem Revisor, por serem pequenas; testes do `common` e do `api.auth` rodados de novo, sem banco, e aprovados.
 - Conferidos só na leitura: o `Secure` nos cookies do login e da renovação (o teste automático cobre a saída) e a exclusão dos `.env` pelo `.dockerignore`. O cookie do login é conferido pelo usuário na VM.
 - Falta: domínio real, certificado público e navegador, na VM.
+
+### Teste do usuário (29/12/2026, na VM): APROVADA
+- Usuário: login em HTTPS no computador e no celular, cadastro de usuário e criação de senha pelo link do e-mail.
+- PO, de fora: certificado válido, HTTP redireciona (308), telas com `no-cache` e 304 na revisita, `/assets/` com `immutable` e gzip, asset inexistente 404, API no ar.
+- Na atualização, os serviços recusaram subir porque a VM estava com `DB_AUTO_MIGRATE=false` e a migração `0006` pendente. Ligado, a migração entrou. Aviso registrado no `PROXIMA_VERSAO.md`.
