@@ -62,6 +62,7 @@ func SetupRoutes(router *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 	{
 		users.GET("", middlewares.RequirePermission("users.view"), userHandler.GetUsers)
 		users.POST("/filter", middlewares.RequirePermission("users.view"), userHandler.PostUserFilter)
+		users.GET("/names", userHandler.GetUserNames) // sem permissão: só nomes, para "Cadastrado por"
 		users.GET("/:id", middlewares.RequirePermission("users.view"), userHandler.GetUser)
 		users.POST("", middlewares.RequirePermission("users.create"), userHandler.CreateUser)
 		users.POST("/:id/invite", middlewares.RequirePermission("users.create"), userHandler.ResendInvite)

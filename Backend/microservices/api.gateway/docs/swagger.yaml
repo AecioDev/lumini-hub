@@ -584,6 +584,15 @@ definitions:
       name:
         type: string
     type: object
+  domain.ApiUserName:
+    properties:
+      deleted:
+        type: boolean
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
   domain.ApiUserRole:
     properties:
       created_at:
@@ -613,6 +622,10 @@ definitions:
       date_from:
         type: string
       date_to:
+        type: string
+      entity_id:
+        description: histórico de um registro
+        maxLength: 20
         type: string
       entity_type:
         maxLength: 50
@@ -3705,6 +3718,48 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: Filtra usuários com paginação (PostFilter)
+      tags:
+      - Usuários
+  /users/names:
+    get:
+      description: Só exige estar logado. Devolve id, nome e se foi excluído; IDs
+        inexistentes ficam de fora. Usuários DEVELOP aparecem como "Suporte do sistema"
+        para quem não é DEVELOP
+      parameters:
+      - description: 'De 1 a 100 IDs separados por vírgula (ex: 3,5)'
+        in: query
+        name: ids
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/domain.ApiUserName'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Nomes de usuários por ID
       tags:
       - Usuários
 securityDefinitions:

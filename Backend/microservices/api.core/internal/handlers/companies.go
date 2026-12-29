@@ -254,7 +254,13 @@ func (h *CompanyHandler) UploadLogo(c *gin.Context) {
 
 	mimeType := fileHeader.Header.Get("Content-Type")
 
-	company, err := h.companyService.SetLogo(id, fileBytes, mimeType)
+	userID, exists := utils.GetUserIDFromContext(c)
+	if !exists {
+		utils.ErrorResponse(c, http.StatusUnauthorized, "Usuário não autenticado", "userID not found in context")
+		return
+	}
+
+	company, err := h.companyService.SetLogo(id, fileBytes, mimeType, userID)
 	if err != nil {
 		if err == utils.ErrNotFound {
 			utils.ErrorResponse(c, http.StatusNotFound, "Empresa não encontrada", err.Error())
@@ -288,7 +294,13 @@ func (h *CompanyHandler) ClearLogo(c *gin.Context) {
 		return
 	}
 
-	company, err := h.companyService.ClearLogo(id)
+	userID, exists := utils.GetUserIDFromContext(c)
+	if !exists {
+		utils.ErrorResponse(c, http.StatusUnauthorized, "Usuário não autenticado", "userID not found in context")
+		return
+	}
+
+	company, err := h.companyService.ClearLogo(id, userID)
 	if err != nil {
 		if err == utils.ErrNotFound {
 			utils.ErrorResponse(c, http.StatusNotFound, "Empresa não encontrada", err.Error())

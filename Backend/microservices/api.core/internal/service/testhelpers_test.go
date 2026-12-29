@@ -33,7 +33,7 @@ func newTestUow(t *testing.T) repository.UnitOfWork {
 		t.Fatalf("migrate: %v", err)
 	}
 	for _, ddl := range []string{
-		`CREATE TABLE users (id bigserial PRIMARY KEY, company_id bigint)`,
+		`CREATE TABLE users (id bigserial PRIMARY KEY, company_id bigint, username text, email text, deleted_at timestamptz)`,
 		`CREATE TABLE permissions (id bigserial PRIMARY KEY, permission text NOT NULL)`,
 		`CREATE TABLE user_permissions (user_id bigint NOT NULL, permission_id bigint NOT NULL)`,
 	} {

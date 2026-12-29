@@ -1,5 +1,7 @@
 // Espelha Backend/microservices/api.core/internal/domain/company.go
 
+import type { RecordAuthor } from "./common";
+
 export interface ApiCompany {
   id: number;
   parent_id: number | null;
@@ -15,8 +17,8 @@ export interface ApiCompany {
 }
 
 export interface ApiCompanyDetail extends ApiCompany {
-  created_by?: { id: number; username: string; name: string };
-  updated_by?: { id: number; username: string; name: string };
+  created_by?: RecordAuthor;
+  updated_by?: RecordAuthor;
 }
 
 export interface CreateCompanyRequest {

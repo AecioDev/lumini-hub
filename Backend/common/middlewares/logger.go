@@ -2,7 +2,9 @@ package middlewares
 
 import (
 	"log"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -130,8 +132,25 @@ func buildAuditEntry(c *gin.Context, latency time.Duration, before, after any) *
 			entry.Details["username"] = name
 		}
 	}
+	// No cadastro a rota não tem :id: o número do registro novo vem da própria resposta.
+	if entry.EntityID == "" && c.Request.Method == http.MethodPost && !strings.Contains(route, ":") {
+		entry.EntityID = createdID(after)
+	}
 	addChanges(entry.Details, c.Request.Method, before, after)
 	return entry
+}
+
+// createdID devolve o "id" (inteiro positivo) do objeto criado, ou "" quando a resposta não o tem.
+func createdID(data any) string {
+	object, ok := data.(map[string]any)
+	if !ok {
+		return ""
+	}
+	id, ok := object["id"].(float64) // número de JSON
+	if !ok || id < 1 || id != math.Trunc(id) {
+		return ""
+	}
+	return truncate(strconv.FormatFloat(id, 'f', -1, 64), auditEntityIDMax)
 }
 
 // newAuditEntry monta a parte comum de um registro: ação, tipo, IP, status, latência e user agent.

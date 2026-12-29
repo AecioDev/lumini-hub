@@ -109,7 +109,7 @@ func validationRuleMessage(fieldError validator.FieldError) string {
 	isList := fieldError.Kind() == reflect.Slice || fieldError.Kind() == reflect.Array || fieldError.Kind() == reflect.Map
 
 	switch fieldError.Tag() {
-	case "required":
+	case "required", "required_with":
 		return "campo obrigatório"
 	case "max":
 		switch {

@@ -3342,6 +3342,73 @@ const docTemplate = `{
                 }
             }
         },
+        "/users/names": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Só exige estar logado. Devolve id, nome e se foi excluído; IDs inexistentes ficam de fora. Usuários DEVELOP aparecem como \"Suporte do sistema\" para quem não é DEVELOP",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Usuários"
+                ],
+                "summary": "Nomes de usuários por ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "De 1 a 100 IDs separados por vírgula (ex: 3,5)",
+                        "name": "ids",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/domain.ApiUserName"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/users/{id}": {
             "get": {
                 "security": [
@@ -4607,6 +4674,20 @@ const docTemplate = `{
                 }
             }
         },
+        "domain.ApiUserName": {
+            "type": "object",
+            "properties": {
+                "deleted": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "domain.ApiUserRole": {
             "type": "object",
             "properties": {
@@ -4652,6 +4733,11 @@ const docTemplate = `{
                 },
                 "date_to": {
                     "type": "string"
+                },
+                "entity_id": {
+                    "description": "histórico de um registro",
+                    "type": "string",
+                    "maxLength": 20
                 },
                 "entity_type": {
                     "type": "string",

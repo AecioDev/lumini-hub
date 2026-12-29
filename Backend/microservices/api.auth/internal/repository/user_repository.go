@@ -32,6 +32,7 @@ type UserRepository interface {
 	ExistsByUsernameExcept(username string, id uint) (bool, error)
 	ExistsByEmailExcept(email string, id uint) (bool, error)
 	CountByRoleID(roleID uint) (int64, error)
+	FindNamesByIDs(ids []uint, developerRoleName string) ([]domain.UserNameRecord, error)
 	UpdatePermissions(user *domain.User, permissionIDs []uint) error
 	FindByIDWithPermissions(id uint) (*domain.User, error)
 	// Transaction roda fn com um repositório preso a uma transação: dentro dela use só o que ele receber.
@@ -259,4 +260,15 @@ func (r *GormUserRepository) CountByRoleID(roleID uint) (int64, error) {
 	var count int64
 	err := r.GetDB().Model(&domain.User{}).Where("role_id = ?", roleID).Count(&count).Error
 	return count, err
+}
+
+// FindNamesByIDs devolve nome e situação dos usuários pedidos, inclusive os excluídos, marcando os do
+// Perfil developerRoleName. IDs inexistentes ficam de fora.
+func (r *GormUserRepository) FindNamesByIDs(ids []uint, developerRoleName string) ([]domain.UserNameRecord, error) {
+	var records []domain.UserNameRecord
+	err := r.GetDB().Unscoped().Model(&domain.User{}).
+		Select("id, name, deleted_at IS NOT NULL AS deleted, COALESCE(role_id IN (SELECT id FROM roles WHERE name = ?), FALSE) AS is_developer", developerRoleName).
+		Where("id IN ?", ids).Order("id").
+		Scan(&records).Error
+	return records, err
 }

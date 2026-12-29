@@ -8,10 +8,12 @@ import (
 
 // AuditLogFilterRequest define os parâmetros da busca paginada da auditoria (POST /audit-logs/filter).
 // Search procura na ação e no nome do usuário; DateFrom e DateTo são instantes (RFC 3339), o
-// fim já exclusivo (o frontend manda o início do dia seguinte).
+// fim já exclusivo (o frontend manda o início do dia seguinte). EntityID traz o histórico de um registro
+// (cadastro, alterações e exclusão) e exige EntityType.
 type AuditLogFilterRequest struct {
 	Search     string     `json:"search" binding:"omitempty,max=100"`
-	EntityType string     `json:"entity_type" binding:"omitempty,max=50"`
+	EntityType string     `json:"entity_type" binding:"required_with=EntityID,max=50"`
+	EntityID   string     `json:"entity_id" binding:"omitempty,number,max=20"` // histórico de um registro
 	Method     string     `json:"method" binding:"omitempty,oneof=POST PUT PATCH DELETE LOGIN LOGIN_FAILED LOGOUT"`
 	UserID     uint       `json:"user_id"`
 	DateFrom   *time.Time `json:"date_from"`
@@ -27,6 +29,7 @@ type AuditLogFilterRequest struct {
 type InGetAuditLogsFilters struct {
 	Search     string
 	EntityType string
+	EntityID   string
 	Method     string
 	UserID     uint
 	DateFrom   *time.Time

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined } from "@ant-design/icons";
 import { Button, Card, Space, Tag } from "antd";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -11,6 +11,7 @@ import { useFeedback } from "@/hooks/useFeedback";
 import type { ApiCompany } from "@/types/company";
 import { ResponsiveTable, RowActionButtons, type RowAction } from "@/components/common/ResponsiveTable";
 import { ListToolbar } from "@/components/common/ListToolbar";
+import { CompanyDetailDrawer } from "./CompanyDetailDrawer";
 
 interface CompanyTreeNode extends ApiCompany {
   children?: CompanyTreeNode[];
@@ -46,6 +47,7 @@ export function CompaniesTable() {
   const [companies, setCompanies] = useState<ApiCompany[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [detailCompanyId, setDetailCompanyId] = useState<number | null>(null);
   const [expandedRowKeys, setExpandedRowKeys] = useState<number[]>([]);
 
   const load = () => {
@@ -97,6 +99,12 @@ export function CompaniesTable() {
   };
 
   const rowActions = (company: ApiCompany): RowAction[] => [
+    {
+      key: "view",
+      label: "Ver detalhes",
+      icon: <EyeOutlined />,
+      onClick: () => setDetailCompanyId(company.id),
+    },
     ...(hasPermission("companies.edit")
       ? [
           {
@@ -198,6 +206,11 @@ export function CompaniesTable() {
           { title: "Status", key: "status", render: (_, company) => renderStatus(company) },
           { title: "Ações", key: "actions", render: (_, company) => <RowActionButtons actions={rowActions(company)} /> },
         ]}
+      />
+      <CompanyDetailDrawer
+        companyId={detailCompanyId}
+        companies={companies}
+        onClose={() => setDetailCompanyId(null)}
       />
     </Card>
   );

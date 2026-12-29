@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Descriptions, Drawer, Empty, Skeleton, Tag, theme } from "antd";
+import { RecordInfo } from "@/components/common/RecordInfo";
 import type { ApiPersonDetail } from "@/types/person";
 import { CONTACT_TYPE_LABELS, formatContact } from "@/utils/address-contact";
 import { getApiErrorMessage } from "@/utils/api-error";
@@ -43,7 +44,19 @@ export function PersonDetailDrawer({ registry, personId, onClose }: PersonDetail
     <Drawer title={`Detalhes do ${registry.singular}`} open={personId !== null} onClose={onClose} width={480}>
       {errorMessage && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={errorMessage} />}
       {!errorMessage && !person && <Skeleton active paragraph={{ rows: 6 }} />}
-      {person && <PersonDetails person={person} />}
+      {person && (
+        <>
+          <PersonDetails person={person} />
+          <RecordInfo
+            entityType={registry.entityType}
+            entityId={person.id}
+            createdAt={person.created_at}
+            createdById={person.created_by?.id}
+            updatedAt={person.updated_at}
+            updatedById={person.updated_by?.id}
+          />
+        </>
+      )}
     </Drawer>
   );
 }

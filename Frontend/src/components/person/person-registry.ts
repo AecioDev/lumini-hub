@@ -6,6 +6,7 @@ import type {
   PersonListPaginated,
   PersonRequest,
 } from "@/types/person";
+import type { RecordEntityType } from "@/utils/audit";
 
 interface PersonService {
   filter(payload: PersonFilterRequest): Promise<PersonListPaginated>;
@@ -22,6 +23,8 @@ export interface PersonRegistry {
   path: string;
   /** Prefixo das permissões (ex.: "customers" em "customers.view"). */
   permission: string;
+  /** Tipo do registro na Auditoria. */
+  entityType: RecordEntityType;
   singular: string;
   plural: string;
   service: PersonService;
@@ -30,6 +33,7 @@ export interface PersonRegistry {
 export const CUSTOMER_REGISTRY: PersonRegistry = {
   path: "/customers",
   permission: "customers",
+  entityType: "customers",
   singular: "Cliente",
   plural: "Clientes",
   service: customerService,
@@ -38,6 +42,7 @@ export const CUSTOMER_REGISTRY: PersonRegistry = {
 export const SUPPLIER_REGISTRY: PersonRegistry = {
   path: "/suppliers",
   permission: "suppliers",
+  entityType: "suppliers",
   singular: "Fornecedor",
   plural: "Fornecedores",
   service: supplierService,

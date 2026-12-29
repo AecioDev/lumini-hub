@@ -126,6 +126,27 @@ func (s *UserService) GetUserByID(id uint, requesterRole string) (*domain.ApiUse
 	return &userDetailDTO, nil
 }
 
+// developerDisplayName é o que aparece no lugar do nome de um usuário DEVELOP para quem não é DEVELOP.
+const developerDisplayName = "Suporte do sistema"
+
+// GetUserNames devolve só o nome e a situação de quem fez algo (inclusive excluídos). O usuário DEVELOP
+// aparece sem identificação, nem a de excluído, para quem não é DEVELOP.
+func (s *UserService) GetUserNames(ids []uint, requesterRole string) ([]domain.ApiUserName, error) {
+	records, err := s.userRepo.FindNamesByIDs(ids, utils.RoleDeveloper)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]domain.ApiUserName, 0, len(records))
+	for _, record := range records {
+		item := domain.ApiUserName{ID: record.ID, Name: record.Name, Deleted: record.Deleted}
+		if record.IsDeveloper && requesterRole != utils.RoleDeveloper {
+			item.Name, item.Deleted = developerDisplayName, false
+		}
+		names = append(names, item)
+	}
+	return names, nil
+}
+
 // guardDeveloperRoleAssignment impede que alguém que não seja DEVELOP
 // atribua o perfil DEVELOP (oculto) a um usuário, seja na criação ou ao
 // trocar o perfil de um usuário existente. Mensagem de erro genérica de

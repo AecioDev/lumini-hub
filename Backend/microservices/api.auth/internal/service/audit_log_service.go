@@ -29,6 +29,7 @@ func (s *AuditLogService) GetAuditLogs(filter domain.AuditLogFilterRequest, requ
 	logs, err := s.repo.FindAllFiltered(&pagination, domain.InGetAuditLogsFilters{
 		Search:     filter.Search,
 		EntityType: filter.EntityType,
+		EntityID:   filter.EntityID,
 		Method:     filter.Method,
 		UserID:     filter.UserID,
 		DateFrom:   filter.DateFrom,

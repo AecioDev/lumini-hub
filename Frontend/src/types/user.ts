@@ -47,3 +47,10 @@ export interface UserFilterRequest {
   order_by_column?: string;
   is_asc?: boolean;
 }
+
+// Item de GET /users/names: só o nome, para mostrar quem cadastrou ou alterou um registro.
+export interface UserName {
+  id: number;
+  name: string;
+  deleted: boolean;
+}

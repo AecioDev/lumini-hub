@@ -9,6 +9,11 @@ export interface ApiResponse<T> {
   meta?: unknown;
 }
 
+// Autor de um registro (`created_by`/`updated_by`): o backend só preenche o `id`.
+export interface RecordAuthor {
+  id: number;
+}
+
 // Espelha utils.ApiPagination (Backend/common/utils/pagination.go)
 export interface ApiPagination {
   page: number;

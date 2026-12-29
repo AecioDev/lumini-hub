@@ -91,6 +91,34 @@ func (h *UserHandler) PostUserFilter(c *gin.Context) {
 	utils.SuccessResponse(c, http.StatusOK, "Usuários encontrados", users, nil)
 }
 
+// GetUserNames devolve os nomes de quem cadastrou ou alterou registros
+// @Summary      Nomes de usuários por ID
+// @Description  Só exige estar logado. Devolve id, nome e se foi excluído; IDs inexistentes ficam de fora. Usuários DEVELOP aparecem como "Suporte do sistema" para quem não é DEVELOP
+// @Tags         Usuários
+// @Produce      json
+// @Param        ids  query     string  true  "De 1 a 100 IDs separados por vírgula (ex: 3,5)"
+// @Success      200  {object}  utils.Response{data=[]domain.ApiUserName}
+// @Failure      400  {object}  utils.Response
+// @Failure      401  {object}  utils.Response
+// @Failure      500  {object}  utils.Response
+// @Router       /users/names [get]
+// @Security     ApiKeyAuth
+func (h *UserHandler) GetUserNames(c *gin.Context) {
+	ids, err := domain.ParseUserNameIDs(c.Query("ids"))
+	if err != nil {
+		utils.ValidationErrorResponse(c, "Dados inválidos", err)
+		return
+	}
+
+	names, err := h.userService.GetUserNames(ids, utils.RoleFromGinContext(c))
+	if err != nil {
+		utils.ErrorResponse(c, http.StatusInternalServerError, "Erro ao buscar usuários", err.Error())
+		return
+	}
+
+	utils.SuccessResponse(c, http.StatusOK, "Usuários encontrados", names, nil)
+}
+
 // GetUser retorna um usuário específico
 // @Summary      Busca usuário por ID
 // @Description  Retorna os detalhes de um único usuário

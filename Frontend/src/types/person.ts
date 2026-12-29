@@ -1,4 +1,4 @@
-import type { ApiPagination } from "./common";
+import type { ApiPagination, RecordAuthor } from "./common";
 import type { Address, AddressRequest, Contact, ContactRequest } from "./address-contact";
 
 // O que clientes e fornecedores têm em comum (no backend, as duas entidades têm os mesmos campos: ver
@@ -23,6 +23,8 @@ export interface ApiPerson {
 
 export interface ApiPersonDetail extends ApiPerson {
   notes: string;
+  created_by?: RecordAuthor;
+  updated_by?: RecordAuthor;
 }
 
 // Criar e editar enviam os mesmos campos. Na edição, as listas enviadas substituem as atuais: o que não for

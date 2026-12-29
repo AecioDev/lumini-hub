@@ -202,7 +202,7 @@ func (s *CompanyService) DeleteCompany(id uint) error {
 // (CFG-7.1, ver plano_empresa.md § Reversão). Validação de tamanho máximo
 // fica no handler (fileHeader.Size, antes de ler os bytes) — aqui só
 // mimetype, igual o padrão antigo.
-func (s *CompanyService) SetLogo(id uint, fileBytes []byte, mimeType string) (*domain.ApiCompany, error) {
+func (s *CompanyService) SetLogo(id uint, fileBytes []byte, mimeType string, userID uint) (*domain.ApiCompany, error) {
 	company, err := s.uow.Companies().FindByID(id)
 	if err != nil {
 		return nil, err
@@ -219,6 +219,7 @@ func (s *CompanyService) SetLogo(id uint, fileBytes []byte, mimeType string) (*d
 
 	company.LogoFile = fileBytes
 	company.LogoMimeType = mimeType
+	company.UpdatedByID = &userID
 
 	err = s.uow.Execute(func(uow repository.UnitOfWork) error {
 		return uow.Companies().Update(company)
@@ -233,7 +234,7 @@ func (s *CompanyService) SetLogo(id uint, fileBytes []byte, mimeType string) (*d
 
 // ClearLogo remove o logo de uma empresa, mantendo o resto do cadastro
 // intacto — não é o DELETE da empresa como um todo.
-func (s *CompanyService) ClearLogo(id uint) (*domain.ApiCompany, error) {
+func (s *CompanyService) ClearLogo(id uint, userID uint) (*domain.ApiCompany, error) {
 	company, err := s.uow.Companies().FindByID(id)
 	if err != nil {
 		return nil, err
@@ -244,6 +245,7 @@ func (s *CompanyService) ClearLogo(id uint) (*domain.ApiCompany, error) {
 
 	company.LogoFile = nil
 	company.LogoMimeType = ""
+	company.UpdatedByID = &userID
 
 	err = s.uow.Execute(func(uow repository.UnitOfWork) error {
 		return uow.Companies().Update(company)

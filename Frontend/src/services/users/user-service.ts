@@ -7,6 +7,7 @@ import type {
   UpdateUserPermissionsRequest,
   UpdateUserRequest,
   UserFilterRequest,
+  UserName,
 } from "@/types/user";
 
 export interface ListUsersParams {
@@ -31,6 +32,12 @@ export const userService = {
   async getById(id: number): Promise<ApiUserDetail> {
     const { data } = await api.get<ApiResponse<ApiUserDetail>>(`/users/${id}`);
     return data.data!;
+  },
+
+  // Nomes por ID (até 100), para quem está logado; ID inexistente fica fora da resposta.
+  async names(ids: number[]): Promise<UserName[]> {
+    const { data } = await api.get<ApiResponse<UserName[]>>("/users/names", { params: { ids: ids.join(",") } });
+    return data.data ?? [];
   },
 
   // O e-mail (convite ou dados de acesso) sai em segundo plano; a falha avisa quem cadastrou pelo sininho.

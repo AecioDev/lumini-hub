@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
-import { EyeOutlined } from "@ant-design/icons";
+import { CloseOutlined, EyeOutlined } from "@ant-design/icons";
 import { Card, DatePicker, Select, Tag } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
+import { useSearchParams } from "react-router-dom";
 import { auditService } from "@/services/audit/audit-service";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import type { ApiAuditLog, AuditLogFilterRequest } from "@/types/audit";
-import { ACCESS_ENTITY_LABEL, ACCESS_ENTITY_TYPE, failureReasonLabel } from "@/utils/audit";
+import {
+  ACCESS_ENTITY_LABEL,
+  ACCESS_ENTITY_TYPE,
+  failureReasonLabel,
+  parseAuditRecord,
+  RECORD_ENTITY_LABEL,
+} from "@/utils/audit";
 import { PageHeader } from "@/components/common/PageHeader";
 import { FilterButton, FilterDrawer } from "@/components/common/FilterDrawer";
 import { FormField } from "@/components/common/FormField";
@@ -69,6 +76,20 @@ export function AuditLogsPage() {
   const [entityTypes, setEntityTypes] = useState<string[]>([]);
   const [detailLog, setDetailLog] = useState<ApiAuditLog | null>(null);
 
+  // Filtro por registro, vindo do endereço (atalho "Ver histórico" dos detalhes).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const record = parseAuditRecord(searchParams);
+  const recordType = record?.type;
+  const recordId = record?.id;
+
+  // Troca a entrada do histórico: o "voltar" do navegador continua levando à tela de onde a pessoa veio.
+  const removeRecordFilter = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("entity_type");
+    next.delete("entity_id");
+    setSearchParams(next, { replace: true });
+  };
+
   const debouncedSearch = useDebouncedValue(search.trim());
   const activeFilters = Object.values(filters).filter((value) => value !== undefined).length;
 
@@ -79,7 +100,7 @@ export function AuditLogsPage() {
   // Mudou a busca ou os filtros: volta para a primeira página.
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, filters]);
+  }, [debouncedSearch, filters, recordType, recordId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,7 +108,8 @@ export function AuditLogsPage() {
     auditService
       .filter({
         search: debouncedSearch || undefined,
-        entity_type: filters.entity_type,
+        entity_type: recordType ?? filters.entity_type,
+        entity_id: recordId,
         method: filters.method,
         // O período é de dias inteiros no fuso do usuário; o fim vai exclusivo (início do dia seguinte).
         date_from: filters.range?.[0].startOf("day").toISOString(),
@@ -109,7 +131,7 @@ export function AuditLogsPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, debouncedSearch, filters, feedback]);
+  }, [page, debouncedSearch, filters, recordType, recordId, feedback]);
 
   const renderWhat = (log: ApiAuditLog) => {
     const method = log.action.split(" ")[0];
@@ -146,6 +168,25 @@ export function AuditLogsPage() {
           onSearch={setSearch}
           filter={<FilterButton count={activeFilters} onClick={() => setFilterOpen(true)} />}
         />
+        {record && (
+          <div style={{ marginBottom: 12 }}>
+            <Tag
+              color="blue"
+              onClose={removeRecordFilter}
+              closeIcon={
+                <button
+                  type="button"
+                  aria-label="Remover filtro do registro"
+                  style={{ border: 0, background: "none", padding: "0 2px", color: "inherit", cursor: "pointer" }}
+                >
+                  <CloseOutlined />
+                </button>
+              }
+            >
+              {RECORD_ENTITY_LABEL[record.type]} nº {record.id}
+            </Tag>
+          </div>
+        )}
         <ResponsiveTable<ApiAuditLog>
           card={{
             title: renderWhat,
@@ -207,7 +248,9 @@ export function AuditLogsPage() {
               <Select
                 allowClear
                 placeholder="Todas as entidades"
-                value={draft.entity_type}
+                // Com o filtro por registro, a entidade é a dele.
+                disabled={record !== null}
+                value={recordType ?? draft.entity_type}
                 onChange={(value) => setField("entity_type", value)}
                 options={entityTypes.map((type) => ({ value: type, label: entityLabel(type) }))}
               />

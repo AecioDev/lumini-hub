@@ -169,10 +169,10 @@ func TestEmpresa_Logo(t *testing.T) {
 		t.Errorf("sem logo: erro = %v, quer ErrNotFound", err)
 	}
 
-	_, err := s.SetLogo(id, []byte("%PDF-1.4"), "application/pdf")
+	_, err := s.SetLogo(id, []byte("%PDF-1.4"), "application/pdf", 1)
 	exigeErroNoCampo(t, err, "logo")
 
-	dto, err := s.SetLogo(id, []byte{0x89, 'P', 'N', 'G'}, "image/png")
+	dto, err := s.SetLogo(id, []byte{0x89, 'P', 'N', 'G'}, "image/png", 1)
 	if err != nil {
 		t.Fatalf("SetLogo: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestEmpresa_Logo(t *testing.T) {
 		t.Errorf("GetLogo = %v %q %v", bytes, mime, err)
 	}
 
-	dto, err = s.ClearLogo(id)
+	dto, err = s.ClearLogo(id, 1)
 	if err != nil {
 		t.Fatalf("ClearLogo: %v", err)
 	}
@@ -195,7 +195,7 @@ func TestEmpresa_Logo(t *testing.T) {
 		t.Error("remover o logo não pode mexer no resto do cadastro")
 	}
 
-	if _, err := s.SetLogo(9999, []byte("x"), "image/png"); !errors.Is(err, utils.ErrNotFound) {
+	if _, err := s.SetLogo(9999, []byte("x"), "image/png", 1); !errors.Is(err, utils.ErrNotFound) {
 		t.Errorf("logo de empresa inexistente: erro = %v, quer ErrNotFound", err)
 	}
 }
@@ -375,10 +375,10 @@ func TestEmpresa_AntigaComCNPJInvalido(t *testing.T) {
 	}
 
 	// o logo não passa pela conferência do CNPJ
-	if _, err := s.SetLogo(id, []byte{0x89, 'P', 'N', 'G'}, "image/png"); err != nil {
+	if _, err := s.SetLogo(id, []byte{0x89, 'P', 'N', 'G'}, "image/png", 1); err != nil {
 		t.Errorf("enviar logo: %v", err)
 	}
-	if _, err := s.ClearLogo(id); err != nil {
+	if _, err := s.ClearLogo(id, 1); err != nil {
 		t.Errorf("remover logo: %v", err)
 	}
 
@@ -393,4 +393,26 @@ func TestEmpresa_AntigaComCNPJInvalido(t *testing.T) {
 	if c.IsActive || c.CNPJ == nil || *c.CNPJ != "11111111000191" {
 		t.Errorf("corrigida = %+v", c)
 	}
+}
+
+// Trocar ou remover o logo conta como alteração da empresa.
+func TestEmpresa_LogoRegistraQuemAlterou(t *testing.T) {
+	s := NewCompanyService(newTestUow(t))
+	id := criarMatriz(t, s, "Com Logo", "11111111000191")
+
+	exige := func(userID uint) {
+		t.Helper()
+		c, err := s.GetCompanyByID(id)
+		if err != nil || c.UpdatedBy == nil || c.UpdatedBy.ID != userID {
+			t.Errorf("updated_by = %+v (%v), quer %d", c, err, userID)
+		}
+	}
+	if _, err := s.SetLogo(id, []byte{0x89, 'P', 'N', 'G'}, "image/png", 7); err != nil {
+		t.Fatalf("SetLogo: %v", err)
+	}
+	exige(7)
+	if _, err := s.ClearLogo(id, 8); err != nil {
+		t.Fatalf("ClearLogo: %v", err)
+	}
+	exige(8)
 }

@@ -12,11 +12,13 @@ Alterações feitas desde o último envio ao servidor. O Claude acrescenta uma l
 
 - **CFG-088** (backend e frontend, testado em 28/12/2026): **tem mudança de banco**: o nome de usuário e o e-mail passam a ser únicos só entre os usuários não excluídos (migração `0006`, aplicada no boot; a versão do banco sobe no release). Sem configuração nova.
 
-- **CFG-071** (deploy, implementado, aguardando teste): backup diário do banco, sem mudança de banco. Serviço novo `backup` no `docker-compose.prod.yml`: cópia às 3h de Brasília, criptografada, guardada na VM e num destino externo (7 mais recentes em cada um), com aviso por serviço externo quando falhar. Para ligar: `BACKUP_AGE_PUBLIC_KEY`, `BACKUP_REMOTE`, `BACKUP_PING_URL` (e, se quiser mudar o horário ou o fuso, `BACKUP_TIME` e `BACKUP_TZ`) no `deploy/.env`, mais o arquivo `deploy/backup-config/rclone.conf`. Sem isso o sistema sobe normalmente, sem backup. Passo a passo em "Backup e restauração" no `deploy/README.md`.
+- **CFG-071** (deploy, testado em 29/12/2026): backup diário do banco, sem mudança de banco. Serviço novo `backup` no `docker-compose.prod.yml`: cópia às 3h de Brasília, criptografada, guardada na VM e num destino externo (7 mais recentes em cada um), com aviso por serviço externo quando falhar. Para ligar: `BACKUP_AGE_PUBLIC_KEY`, `BACKUP_REMOTE`, `BACKUP_PING_URL` (e, se quiser mudar o horário ou o fuso, `BACKUP_TIME` e `BACKUP_TZ`) no `deploy/.env`, mais o arquivo `deploy/backup-config/rclone.conf`. Sem isso o sistema sobe normalmente, sem backup. Passo a passo em "Backup e restauração" no `deploy/README.md`.
 
 - **CFG-076** (backend, testado em 28/12/2026): limite de conexões com o banco, por serviço, sem mudança de banco. Variáveis opcionais `DB_MAX_OPEN_CONNS` (20), `DB_MAX_IDLE_CONNS` (5), `DB_CONN_MAX_LIFETIME_MIN` (30) e `DB_CONN_MAX_IDLE_MIN` (5), repassadas no `docker-compose.prod.yml`; nenhum `.env` precisa mudar.
 
 ## Novidades e melhorias
+
+- **CFG-070** (backend e frontend, testado em 29/12/2026): Clientes, Fornecedores e Empresas mostram quem cadastrou e quem fez a última alteração, com data e hora, e um atalho para o histórico do registro na Auditoria (para quem pode vê-la). Sem mudança de banco nem de configuração.
 
 - **CFG-088** (backend e frontend, testado em 28/12/2026): enquanto o usuário não fizer o primeiro acesso, dá para corrigir o nome de usuário e excluir o cadastro; depois, o caminho é desativar. O nome do usuário passa a ser gravado com as iniciais maiúsculas, como em clientes e fornecedores.
 

@@ -42,6 +42,13 @@ func (r *GormAuditLogRepository) FindAllFiltered(pagination *utils.Pagination, f
 	if filters.EntityType != "" {
 		query = query.Where("entity_type = ?", filters.EntityType)
 	}
+	if filters.EntityID != "" {
+		// Os cadastros antigos foram gravados sem entity_id: o número está no objeto criado.
+		query = query.Where(
+			"(entity_id = ? OR (entity_id = '' AND action = ? AND details->'after'->>'id' = ?))",
+			filters.EntityID, "POST /api/"+filters.EntityType, filters.EntityID,
+		)
+	}
 	if filters.Method != "" {
 		query = query.Where("action LIKE ?", filters.Method+" %")
 	}

@@ -33,6 +33,8 @@ export interface ApiAuditLogListPaginated {
 export interface AuditLogFilterRequest {
   search?: string;
   entity_type?: string;
+  /** Número do registro (só dígitos); exige `entity_type`. */
+  entity_id?: string;
   method?: "POST" | "PUT" | "PATCH" | "DELETE" | "LOGIN" | "LOGIN_FAILED" | "LOGOUT";
   user_id?: number;
   date_from?: string;

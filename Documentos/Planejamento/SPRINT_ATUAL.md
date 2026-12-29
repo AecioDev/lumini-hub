@@ -10,7 +10,7 @@
 
 | ID | Item | Deploy | Backend | Frontend | Teste do usuário |
 |---|---|---|---|---|---|
-| CFG-071 | Backup diário criptografado, com restauração testada | Aprovado na rodada 2 | Não tem | Não tem | Em teste na VM: cópia e restauração aprovadas em 28/12/2026; aviso de falha também. Falta conferir a cópia automática das 3h, em 29/12/2026. Tarefa no commit `2caf8d6` |
+| CFG-071 | Backup diário criptografado, com restauração testada | Concluído | Não tem | Não tem | Testado na VM em 28 e 29/12/2026: cópia, restauração, aviso de falha e cópia automática das 3h. Tarefa no commit `2caf8d6` |
 | CFG-043 | HTTPS na VM de teste. O domínio próprio depende dos sócios | A fazer | Não tem | Não tem | Pendente |
 | CFG-072 | Registro de login, falha de login e saída na Auditoria | Não tem | Concluído | Concluído | Testado em 28/12/2026; IP a conferir na VM |
 | CFG-073 | Teto de 100 registros por página | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
@@ -19,10 +19,10 @@
 | CFG-077 | Tempo limite das chamadas e do envio de e-mail | Não tem | Concluído | Concluído | Testado em 28/12/2026 |
 | CFG-086 | Log do servidor sem dados da conta no login | Não tem | Concluído | Não tem | Testado em 28/12/2026 |
 | CFG-088 | Corrigir ou excluir um usuário que nunca entrou | Não tem | Concluído | Concluído | Testado em 28/12/2026 |
-| CFG-074 | Carregar cada tela só quando aberta | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular. A recarga após publicar será conferida na VM |
+| CFG-074 | Carregar cada tela só quando aberta | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular. A recarga após publicar não precisa de teste agora: ninguém usa o sistema ainda |
 | CFG-078 | Ícones do menu dentro do sistema | Não tem | Não tem | Concluído | Testado em 28/12/2026, no computador e no celular |
 | CFG-075 | Cache dos arquivos no navegador | A fazer | Não tem | Não tem | Pendente |
-| CFG-070 | Quem cadastrou e quem alterou, com atalho para a Auditoria | Não tem | A fazer | A fazer | Pendente |
+| CFG-070 | Quem cadastrou e quem alterou, com atalho para a Auditoria | Não tem | Concluído | Concluído | Testado em 29/12/2026, no computador e no celular |
 
 ## Critério de corte
 
