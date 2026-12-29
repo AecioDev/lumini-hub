@@ -42,7 +42,7 @@ Nada é obrigatório para subir. As variáveis novas ficam no `deploy/.env`:
 
 ## Ainda não testado
 
-- A recarga automática da página quando uma versão nova é publicada com o sistema aberto (CFG-074): dispensada pelo usuário por enquanto. Dá para conferir neste deploy, deixando uma aba aberta.
+- A recarga automática da página quando uma versão nova é publicada com o sistema aberto (CFG-074): dispensada pelo usuário por enquanto. Não deu para conferir neste deploy, porque as telas já estavam no servidor; conferir na próxima versão que mudar alguma tela, deixando uma aba aberta.
 
 ## Observação
 
