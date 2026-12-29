@@ -76,7 +76,7 @@ O detalhe de cada área fica em arquivos próprios, que o Claude Code carrega so
 | `frontend.md` | Arquitetura do frontend, layout e responsividade, listas e filtros, padrão de CRUD, coluna ID |
 | `integracoes.md` | `api.integrations` (pausado) |
 
-Essenciais, valem sempre: toda escrita no banco passa por `s.uow.Execute(...)`; SQL só com parâmetros (`?`); CORS só no `api.gateway`; criar e editar são páginas inteiras, nunca modais; pergunte ao usuário antes de criar uma tabela 1:1. Ao mudar uma regra, edite o arquivo da área, não este.
+Essenciais, valem sempre: toda escrita no banco passa por `s.uow.Execute(...)`; SQL só com parâmetros (`?`); CORS só no `api.gateway`; criar e editar são páginas inteiras, nunca modais; toda rotina nova avalia se precisa de notificação (sininho) e, se precisar, já sai com ela (ver `notificacoes.md`); pergunte ao usuário antes de criar uma tabela 1:1. Ao mudar uma regra, edite o arquivo da área, não este.
 
 ## Convenções de nomes e campos
 

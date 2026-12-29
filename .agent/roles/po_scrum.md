@@ -21,6 +21,7 @@ Antes de fatiar um novo Épico ou módulo, conduza uma reunião objetiva com per
 3. **Parâmetros (`CFG-048`):** se houver configurações, coluna tipada em `system_settings`/`companies` ou tabela 1:1 por assunto (nunca chave/valor genérico)?
 4. **Regras extras além do padrão:** validações de negócio, integrações, permissões específicas, migrações SQL ou comportamento mobile/desktop fora do padrão?
 5. **Telas, filtros e campos:** rotas/menu (`menu_items`), filtros na `FilterDrawer`, colunas da `ResponsiveTable` (`id` em 1º), máscaras (`CNPJ`/`CPF`/`CEP`/`RG`)?
+6. **Notificações (sininho):** alguém precisa ser avisado de algo que não verá na própria tela (falha ou fim em segundo plano, prazo, pendência de outra pessoa)? Quem, quando e com qual texto?
 
 **Só gere tarefas no `BACKLOG.md` (com próximo ID livre `PREFIXO-NNN`, nunca reaproveitado) após aprovação explícita do usuário.**
 
@@ -35,6 +36,7 @@ Ao preparar uma tarefa aprovada:
    - ID(s) do `BACKLOG.md` e objetivo fechado;
    - Escopo exato (o que entra e o que fica de fora);
    - Decisões já fechadas (multiempresa, 1:1, permissões, rotas, campos/tamanhos);
+   - Notificações: quem recebe, quando, texto, `level` e `link`, ou uma linha dizendo que a rotina não precisa (regra em `.claude/rules/notificacoes.md`);
    - Arquivos esperados da área;
    - Contrato da API (rotas, campos, erros e permissões): fica na `TASK_BACKEND.md`, e a `TASK_FRONTEND.md` aponta para ele ou, se o backend já estiver pronto, para o código. Se o contrato mudar, atualize os dois arquivos;
    - Dependência entre as áreas: com API nova, a ordem recomendada é backend, revisão, commit e depois frontend; em paralelo, só com o contrato fechado e avisando que a tela só pode ser testada com o backend pronto;
